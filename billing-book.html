@@ -1,0 +1,1639 @@
+<title>Billing Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f7f6f2; --surface:#fffdf8; --surface-2:#f1efe6;
+    --ink:#23211c; --ink-mute:#6b6659; --ink-faint:#948d7d;
+    --line:#e4dfd0; --line-strong:#d3ccb8;
+    --accent:#1f6f5c; --accent-ink:#ffffff; --accent-soft:#e3efe9;
+    --s-pending:#8f6316;  --s-pending-bg:#f4ead4;
+    --s-raised:#2c6a95;   --s-raised-bg:#e2edf3;
+    --s-received:#1f6f5c; --s-received-bg:#dfeee7;
+    --s-overdue:#a03a2d;  --s-overdue-bg:#f2e1dc;
+    --shadow:0 1px 2px rgba(40,36,25,.06), 0 10px 26px -14px rgba(40,36,25,.16);
+    --radius:10px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --paper:#1a1917; --surface:#232120; --surface-2:#2b2926;
+      --ink:#ece7db; --ink-mute:#a49c8b; --ink-faint:#7c7565;
+      --line:#38352f; --line-strong:#4a453c;
+      --accent:#54c0a4; --accent-ink:#10221d; --accent-soft:#1e332d;
+      --s-pending:#d7a251;  --s-pending-bg:#332a1b;
+      --s-raised:#71afd7;   --s-raised-bg:#1d2c34;
+      --s-received:#5fc2a3; --s-received-bg:#1c3128;
+      --s-overdue:#e28372;  --s-overdue-bg:#33231f;
+      --shadow:0 1px 2px rgba(0,0,0,.32), 0 12px 32px -16px rgba(0,0,0,.55);
+    }
+  }
+  :root[data-theme="dark"]{
+    --paper:#1a1917; --surface:#232120; --surface-2:#2b2926;
+    --ink:#ece7db; --ink-mute:#a49c8b; --ink-faint:#7c7565;
+    --line:#38352f; --line-strong:#4a453c;
+    --accent:#54c0a4; --accent-ink:#10221d; --accent-soft:#1e332d;
+    --s-pending:#d7a251;  --s-pending-bg:#332a1b;
+    --s-raised:#71afd7;   --s-raised-bg:#1d2c34;
+    --s-received:#5fc2a3; --s-received-bg:#1c3128;
+    --s-overdue:#e28372;  --s-overdue-bg:#33231f;
+    --shadow:0 1px 2px rgba(0,0,0,.32), 0 12px 32px -16px rgba(0,0,0,.55);
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; }
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:"Archivo", ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3{ font-family:"Spectral", Georgia, "Times New Roman", serif; font-weight:600; margin:0; text-wrap:balance; letter-spacing:.1px; }
+  .mono{ font-family:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric:tabular-nums; }
+  button{ font-family:inherit; }
+  a{ color:var(--accent); }
+
+  .shell{ display:grid; grid-template-columns:214px 1fr; min-height:100vh; }
+  .rail{
+    border-right:1px solid var(--line); padding:22px 14px;
+    position:sticky; top:0; height:100vh;
+    display:flex; flex-direction:column; gap:4px; background:var(--surface);
+  }
+  .brand{ display:flex; align-items:center; gap:9px; padding:4px 8px 16px; }
+  .brand svg{ width:22px; height:22px; flex:none; color:var(--accent); }
+  .brand b{ font-family:"Spectral", Georgia, serif; font-weight:600; font-size:18px; letter-spacing:.2px; }
+  .navbtn{
+    text-align:left; border:0; background:transparent; color:var(--ink-mute);
+    padding:9px 10px; border-radius:8px; font-size:13.5px; font-weight:500; cursor:pointer;
+    display:flex; align-items:center; gap:9px;
+  }
+  .navbtn:hover{ background:var(--surface-2); color:var(--ink); }
+  .navbtn.active{ background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  .navbtn .dot{ width:6px; height:6px; border-radius:50%; background:currentColor; opacity:.55; flex:none; }
+  .rail .spacer{ flex:1; }
+  .railtools{ display:flex; gap:4px; align-items:center; padding:2px 6px; }
+  .railtools button{ border:1px solid var(--line); background:var(--surface); color:var(--ink-faint); border-radius:7px;
+    padding:6px 9px; font-size:12px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px; }
+  .railtools button:hover{ color:var(--ink); border-color:var(--ink-faint); }
+  .railtools svg{ width:13px; height:13px; }
+  .synced{ font-size:11px; color:var(--ink-faint); padding:8px 10px; display:flex; align-items:center; gap:6px; }
+  .synced i{ width:7px; height:7px; border-radius:50%; background:var(--s-received); display:inline-block; }
+  .synced.local i{ background:var(--s-pending); }
+
+  .main{ padding:30px clamp(16px,4vw,52px) 90px; max-width:1160px; width:100%; }
+
+  @media (max-width:860px){
+    .shell{ grid-template-columns:1fr; }
+    .rail{ position:static; height:auto; flex-direction:row; align-items:center; gap:4px;
+      border-right:0; border-bottom:1px solid var(--line); padding:10px 12px; overflow-x:auto; }
+    .brand{ padding:4px 8px; }
+    .brand b{ font-size:15px; }
+    .rail .spacer, .rail .synced{ display:none; }
+    .navbtn{ white-space:nowrap; }
+    .main{ padding:22px 16px 72px; }
+  }
+
+  .phead{ display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:20px; flex-wrap:wrap; }
+  .phead h1{ font-size:26px; }
+  .phead p{ margin:4px 0 0; color:var(--ink-mute); font-size:13px; }
+
+  .tabbar{ display:flex; gap:2px; margin-bottom:18px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .tab{ border:0; background:transparent; color:var(--ink-mute); font-size:13px; font-weight:600; padding:9px 14px;
+    cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tab:hover{ color:var(--ink); }
+  .tab.on{ color:var(--accent); border-bottom-color:var(--accent); }
+
+  .btn{ border:1px solid var(--line-strong); background:var(--surface); color:var(--ink);
+    padding:8px 13px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .btn:hover{ border-color:var(--ink-faint); }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; }
+  .btn.primary{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+  .btn.primary:hover{ filter:brightness(1.05); }
+  .btn.ghost{ background:transparent; border-color:transparent; color:var(--ink-mute); }
+  .btn.ghost:hover{ background:var(--surface-2); color:var(--ink); }
+  .btn.sm{ padding:5px 9px; font-size:12px; font-weight:600; }
+  .btn.danger{ color:var(--s-overdue); border-color:var(--s-overdue-bg); }
+  .btn.danger:hover{ background:var(--s-overdue-bg); }
+  .icon-btn{ border:0; background:transparent; color:var(--ink-faint); cursor:pointer; font-size:15px; padding:6px; border-radius:6px; line-height:1; }
+  .icon-btn:hover{ background:var(--surface-2); color:var(--ink); }
+  .rowbtns{ display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; align-items:center; }
+
+  .tiles{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+  @media (max-width:860px){ .tiles{ grid-template-columns:repeat(2,1fr); } }
+  .tile{ background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--line-strong);
+    border-radius:var(--radius); padding:14px 15px; box-shadow:var(--shadow); }
+  .tile .k{ font-size:11px; text-transform:uppercase; letter-spacing:.09em; color:var(--ink-faint); font-weight:600; }
+  .tile .n{ font-family:"Spectral",Georgia,serif; font-size:30px; font-weight:600; margin-top:4px; line-height:1; }
+  .tile .amt{ font-size:12.5px; color:var(--ink-mute); margin-top:6px; }
+  .tile.toraise{ border-left-color:var(--s-pending); }
+  .tile.awaiting{ border-left-color:var(--s-raised); }
+  .tile.received{ border-left-color:var(--s-received); }
+  .tile.overdue{ border-left-color:var(--s-overdue); }
+  .tile.overdue .n{ color:var(--s-overdue); }
+
+  .strip{ display:flex; gap:22px; flex-wrap:wrap; background:var(--surface); border:1px solid var(--line);
+    border-radius:var(--radius); padding:12px 16px; box-shadow:var(--shadow); margin-bottom:22px; font-size:13px; color:var(--ink); }
+  .strip .lab{ display:block; font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-faint); font-weight:700; margin-bottom:2px; }
+  .strip b{ font-family:"IBM Plex Mono",monospace; font-weight:500; }
+  .strip .fyname{ font-family:"Spectral",Georgia,serif; }
+
+  .monthbar{ display:flex; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+  .monthbar .nav{ display:flex; align-items:center; gap:2px; border:1px solid var(--line-strong); border-radius:8px; background:var(--surface); }
+  .monthbar .nav button{ border:0; background:transparent; color:var(--ink-mute); cursor:pointer; font-size:15px; padding:7px 11px; }
+  .monthbar .nav button:hover{ color:var(--ink); }
+  .monthbar .nav span{ padding:0 6px; font-weight:600; font-family:"Spectral",Georgia,serif; font-size:15px; min-width:132px; text-align:center; }
+  .monthbar input[type=month]{ font-family:inherit; font-size:12px; padding:6px 8px; border:1px solid var(--line-strong);
+    border-radius:8px; background:var(--surface); color:var(--ink-mute); }
+  .monthbar .grow{ flex:1; }
+  .headline{ font-size:14px; color:var(--ink-mute); margin:0 0 14px; }
+  .headline b{ color:var(--ink); }
+
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; }
+  .card + .card{ margin-top:18px; }
+  .card-h{ padding:13px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .card-h h2{ font-size:15px; }
+  .card-h .sub{ font-size:12px; color:var(--ink-faint); font-weight:400; font-family:"Archivo",sans-serif; }
+  .scroll{ overflow-x:auto; }
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  th{ text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-faint);
+    font-weight:700; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--surface-2); white-space:nowrap; }
+  td{ padding:11px 14px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr:last-child td{ border-bottom:0; }
+  tbody tr:hover{ background:var(--surface-2); }
+  td.num, th.num{ text-align:right; font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tfoot td{ background:var(--surface-2); font-weight:700; border-top:1px solid var(--line-strong); border-bottom:0; }
+  .muted{ color:var(--ink-faint); }
+  .cli{ font-weight:600; }
+  .sub2{ font-size:11.5px; color:var(--ink-faint); }
+
+  .pill{ display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px;
+    text-transform:uppercase; letter-spacing:.04em; }
+  .pill.pending{ background:var(--s-pending-bg); color:var(--s-pending); }
+  .pill.raised{ background:var(--s-raised-bg); color:var(--s-raised); }
+  .pill.received{ background:var(--s-received-bg); color:var(--s-received); }
+  .pill.toraise{ background:var(--surface-2); color:var(--ink-faint); }
+  .pill.overdue{ background:var(--s-overdue-bg); color:var(--s-overdue); }
+
+  .seg{ display:inline-flex; border:1px solid var(--line-strong); border-radius:7px; overflow:hidden; }
+  .seg button{ border:0; background:var(--surface); color:var(--ink-faint); font-size:11px; font-weight:600; padding:6px 10px; cursor:pointer;
+    border-right:1px solid var(--line); display:flex; align-items:center; gap:4px; }
+  .seg button:last-child{ border-right:0; }
+  .seg button:hover{ background:var(--surface-2); color:var(--ink); }
+  .seg button.on{ color:var(--accent-ink); background:var(--accent); }
+  .seg button.on.s-pending{ background:var(--s-pending); }
+  .seg button.on.s-raised{ background:var(--s-raised); }
+  .seg button.on.s-received{ background:var(--s-received); }
+  .tick{ width:11px; height:11px; }
+
+  .freq{ display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
+    padding:2px 7px; border-radius:5px; background:var(--surface-2); color:var(--ink-mute); border:1px solid var(--line); }
+
+  .fgrid{ display:grid; grid-template-columns:1fr 1fr; gap:12px 14px; }
+  .fgrid .full{ grid-column:1 / -1; }
+  @media (max-width:560px){ .fgrid{ grid-template-columns:1fr; } }
+  label.fld{ display:flex; flex-direction:column; gap:5px; font-size:12px; font-weight:600; color:var(--ink-mute); }
+  label.fld .hint{ font-weight:400; color:var(--ink-faint); font-size:11px; }
+  input,select,textarea{ font-family:inherit; font-size:13px; color:var(--ink); background:var(--surface);
+    border:1px solid var(--line-strong); border-radius:7px; padding:8px 10px; width:100%; }
+  input:focus,select:focus,textarea:focus{ outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent); }
+  textarea{ resize:vertical; min-height:64px; }
+  input[type=checkbox]{ width:auto; }
+  .checkline{ flex-direction:row; align-items:center; gap:8px; }
+
+  .liwrap{ border:1px solid var(--line); border-radius:8px; padding:10px; background:var(--surface-2); }
+  .lihead, .lirow{ display:grid; grid-template-columns:1fr 66px 96px 74px 30px; gap:6px; align-items:center; min-width:460px; }
+  .lihead{ font-size:10px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-faint); font-weight:700; margin-bottom:6px; padding:0 2px; }
+  .lirow{ margin-bottom:6px; }
+  .lirow input{ font-size:12px; padding:6px 7px; }
+  .lirow .icon-btn{ font-size:13px; }
+  #livetot{ margin-top:2px; }
+
+  .overlay{ position:fixed; inset:0; background:rgba(20,18,12,.44); display:flex; align-items:flex-start; justify-content:center;
+    padding:40px 16px; z-index:50; overflow-y:auto; }
+  .modal{ background:var(--surface); border:1px solid var(--line-strong); border-radius:14px; width:100%; max-width:520px;
+    box-shadow:0 24px 70px -20px rgba(0,0,0,.5); }
+  .modal.wide{ max-width:700px; }
+  .modal-head{ display:flex; align-items:center; justify-content:space-between; padding:16px 18px; border-bottom:1px solid var(--line); }
+  .modal-head h2{ font-size:17px; }
+  .modal-body{ padding:18px; display:flex; flex-direction:column; gap:14px; }
+  .modal-foot{ padding:14px 18px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:8px; }
+  .modal p.note{ margin:0; font-size:12.5px; color:var(--ink-mute); }
+
+  .empty{ text-align:center; padding:46px 20px; }
+  .empty h2{ font-size:18px; margin-bottom:6px; }
+  .empty p{ color:var(--ink-mute); margin:0 auto 18px; max-width:400px; font-size:13px; }
+  .checklist{ display:inline-flex; flex-direction:column; gap:8px; text-align:left; }
+  .checklist button{ display:flex; align-items:center; gap:10px; background:transparent; border:0; cursor:pointer; color:var(--ink); font-size:13px; }
+  .checklist .step{ width:20px; height:20px; border-radius:50%; border:1px solid var(--line-strong); display:flex; align-items:center;
+    justify-content:center; font-size:11px; color:var(--ink-faint); flex:none; }
+  .checklist .done .step{ background:var(--s-received); border-color:var(--s-received); color:#fff; }
+
+  #toasts{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; z-index:80; }
+  .toast{ background:var(--ink); color:var(--paper); font-size:12.5px; font-weight:500; padding:9px 14px; border-radius:8px;
+    box-shadow:0 8px 24px -8px rgba(0,0,0,.5); max-width:380px; }
+
+  .foot-tot{ padding:12px 16px; border-top:1px solid var(--line); font-size:12.5px; color:var(--ink-mute); display:flex;
+    justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .foot-tot b{ color:var(--ink); font-family:"IBM Plex Mono",monospace; }
+
+  .agecells{ display:grid; grid-template-columns:repeat(4,1fr); gap:0; border-bottom:1px solid var(--line); }
+  @media (max-width:560px){ .agecells{ grid-template-columns:repeat(2,1fr); } }
+  .agecells .c{ padding:14px 16px; border-right:1px solid var(--line); }
+  .agecells .c:last-child{ border-right:0; }
+  .agecells .k{ font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-faint); font-weight:700; }
+  .agecells .n{ font-family:"Spectral",Georgia,serif; font-size:22px; margin-top:3px; }
+  .agecells .v{ font-size:12px; color:var(--ink-mute); font-family:"IBM Plex Mono",monospace; }
+  .agecells .c.hot .n{ color:var(--s-overdue); }
+
+  /* ---------- Print (Tatva / Zoho-style tax invoice) ---------- */
+  #print-area{ display:none; }
+  @media print{
+    body{ background:#fff; }
+    body.printing .shell, body.printing #toasts, body.printing .overlay{ display:none !important; }
+    body.printing #print-area{ display:block; }
+    @page{ margin:12mm; }
+  }
+  #print-area{ color:#2b2b2b; background:#fff; font-family:"Archivo",Arial,Helvetica,sans-serif;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  #print-area *{ box-sizing:border-box; }
+  .pi-page{ max-width:190mm; margin:0 auto; padding:2mm 2mm 6mm; page-break-after:always; }
+  .pi-page:last-child{ page-break-after:auto; }
+  .pi-h{ display:flex; flex-wrap:nowrap; justify-content:space-between; align-items:flex-start; gap:20px; }
+  .pi-h .co{ flex:1 1 auto; }
+  .pi-h .co .pi-logo{ max-height:66px; max-width:230px; display:block; margin-bottom:8px; }
+  .pi-h .co b{ font-size:14px; color:#1a1a1a; }
+  .pi-h .co div{ font-size:10.5px; color:#555; line-height:1.55; white-space:pre-line; }
+  .pi-h .ti{ flex:0 0 auto; }
+  .pi-h .ti .lbl{ font-size:23px; font-weight:700; letter-spacing:1.5px; color:#1a1a1a; white-space:nowrap; }
+  .pi-bd{ margin-top:12px; margin-left:auto; width:46%; background:#f4f4f6; padding:9px 13px; text-align:right; }
+  .pi-bd .k{ font-size:10px; color:#666; text-transform:uppercase; letter-spacing:.05em; }
+  .pi-bd .v{ font-size:16px; font-weight:700; color:#1a1a1a; margin-top:2px; }
+  .pi-rule{ border:0; border-top:1px solid #ddd; margin:12px 0; }
+  .pi-mid{ display:flex; justify-content:space-between; gap:24px; }
+  .pi-mid .bill .t{ font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:#888; margin-bottom:3px; }
+  .pi-mid .bill .nm{ font-weight:700; color:#2c6a95; font-size:12.5px; }
+  .pi-mid .bill div.ad{ font-size:11px; color:#555; line-height:1.5; white-space:pre-line; }
+  .pi-mid .meta table{ border-collapse:collapse; font-size:11px; }
+  .pi-mid .meta td{ padding:2px 0; }
+  .pi-mid .meta td:first-child{ color:#666; padding-right:14px; white-space:nowrap; }
+  .pi-mid .meta td:last-child{ font-weight:600; text-align:right; }
+  table.pi-items{ width:100%; border-collapse:collapse; margin-top:16px; font-size:11px; }
+  table.pi-items thead th{ background:#20222e !important; color:#fff !important; padding:8px 9px; text-align:right; font-weight:600; font-size:9.5px; text-transform:uppercase; letter-spacing:.03em;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .pi-bd, .pi-tot .r.bal{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  table.pi-items thead th:nth-child(1){ text-align:center; width:24px; }
+  table.pi-items thead th:nth-child(2){ text-align:left; }
+  table.pi-items tbody td{ padding:8px 9px; text-align:right; border-bottom:1px solid #eee; vertical-align:top; }
+  table.pi-items tbody td:nth-child(1){ text-align:center; color:#888; }
+  table.pi-items tbody td:nth-child(2){ text-align:left; }
+  .pi-tot{ margin-left:auto; width:46%; margin-top:8px; font-size:11.5px; }
+  .pi-tot .r{ display:flex; justify-content:space-between; padding:5px 2px; }
+  .pi-tot .r.sub{ border-top:1px solid #ddd; }
+  .pi-tot .r.bal{ background:#f4f4f6; font-weight:700; font-size:13px; padding:8px; margin-top:2px; }
+  .pi-words{ margin-top:12px; font-size:11px; color:#333; }
+  .pi-bank{ margin-top:22px; font-size:10.5px; color:#444; white-space:pre-line; line-height:1.65; }
+  .pi-bank b, .pi-tc b{ display:block; margin-bottom:2px; color:#222; }
+  .pi-tc{ margin-top:14px; font-size:10.5px; color:#444; white-space:pre-line; line-height:1.65; }
+  .pi-foot{ margin-top:26px; text-align:center; font-size:9.5px; color:#888; border-top:1px solid #eee; padding-top:8px; }
+
+  [hidden]{ display:none !important; }
+</style>
+
+<div class="shell">
+  <nav class="rail">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4.5h9a2 2 0 0 1 2 2V21a2 2 0 0 0-2-2H4z"/><path d="M20 4.5h-5a2 2 0 0 0-2 2V21a2 2 0 0 1 2-2h5z"/></svg>
+      <b>Billing Book</b>
+    </div>
+    <button class="navbtn" data-act="nav" data-view="dashboard"><span class="dot"></span>Dashboard</button>
+    <button class="navbtn" data-act="nav" data-view="clients"><span class="dot"></span>Clients</button>
+    <button class="navbtn" data-act="nav" data-view="assignments"><span class="dot"></span>Assignments</button>
+    <button class="navbtn" data-act="nav" data-view="reports"><span class="dot"></span>Reports</button>
+    <button class="navbtn" data-act="nav" data-view="settings"><span class="dot"></span>Settings</button>
+    <div class="spacer"></div>
+    <div class="railtools">
+      <button data-act="theme" id="themeBtn" aria-label="Toggle light or dark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg>
+        <span>Theme</span>
+      </button>
+    </div>
+    <div class="synced" id="syncTag"><i></i><span>Connecting…</span></div>
+  </nav>
+  <main class="main" id="app"><div class="empty"><p class="muted">Loading your book…</p></div></main>
+</div>
+
+<div id="print-area"></div>
+<div id="toasts"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var LS_KEY = "billing-book-v1";
+  var FREQ = { monthly:"Monthly", quarterly:"Quarterly", annually:"Annually", onetime:"One-time" };
+  var FREQ_PER_YEAR = { monthly:12, quarterly:4, annually:1, onetime:0 };
+  var DEFAULT_SETTINGS = {
+    businessName:"", businessTagline:"", address:"", phone:"", email:"", trn:"", logo:"",
+    bankDetails:"", invoicePrefix:"", currency:"AED", defaultTaxRate:5,
+    terms:"Due on receipt",
+    termsConditions:"*Clients without annual contract are due on the receipt.\n*Any discrepancies must be reported within 7 days of receipt of this invoice.",
+    footerNote:"This is a computer-generated document. Authorised signature required on printed copies."
+  };
+
+  /* ============ Date / FY helpers ============ */
+  function pad(n){ return (n<10?"0":"")+n; }
+  function pad2s(n){ n=String(n); return n.length<2 ? "0"+n : n; }
+  function todayISO(){ var d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+  function ym(iso){ return iso.slice(0,7); }
+  function addMonths(ymStr, delta){ var p=ymStr.split("-").map(Number); var d=new Date(p[0], p[1]-1+delta, 1); return d.getFullYear()+"-"+pad(d.getMonth()+1); }
+  function monthsBetween(a,b){ var x=a.split("-").map(Number), y=b.split("-").map(Number); return (y[0]-x[0])*12 + (y[1]-x[1]); }
+  function daysBetween(aIso,bIso){ return Math.round((Date.parse(bIso+"T00:00:00") - Date.parse(aIso+"T00:00:00"))/86400000); }
+  function monthLabel(ymStr){ var p=ymStr.split("-").map(Number); return new Date(p[0],p[1]-1,1).toLocaleDateString("en-GB",{month:"long",year:"numeric"}); }
+  function monthShort(ymStr){ var p=ymStr.split("-").map(Number); return new Date(p[0],p[1]-1,1).toLocaleDateString("en-GB",{month:"short",year:"numeric"}); }
+  function clampDay(y,m,day){ var last=new Date(y,m,0).getDate(); return Math.min(Math.max(parseInt(day,10)||1,1), last); }
+  function invoiceDateFor(ymStr, day){ var p=ymStr.split("-").map(Number); return p[0]+"-"+pad(p[1])+"-"+pad(clampDay(p[0],p[1],day)); }
+  function fmtDate(iso){ if(!iso) return "—"; var p=iso.split("-").map(Number); var d=new Date(p[0],p[1]-1,p[2]);
+    return pad(d.getDate())+"-"+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]+"-"+d.getFullYear(); }
+  /* reporting year = calendar year (Jan–Dec) */
+  function fyLabel(ymStr){ return ymStr.slice(0,4); }
+  function fyMonths(yr){ var arr=[]; for(var i=1;i<=12;i++) arr.push(yr+"-"+pad(i)); return arr; }
+  function curFy(){ return String(new Date().getFullYear()); }
+  function shiftFy(yr,d){ return String(parseInt(yr,10)+d); }
+  function fyPretty(yr){ return String(yr); }
+
+  /* ============ Misc helpers ============ */
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function deep(o){ return JSON.parse(JSON.stringify(o)); }
+  function clone(o){ return Object.assign({}, o); }
+  function resizeImage(file, maxW, cb){
+    var img=new Image();
+    img.onload=function(){
+      var scale=Math.min(1, maxW/(img.width||maxW));
+      var w=Math.max(1,Math.round((img.width||maxW)*scale)), h=Math.max(1,Math.round((img.height||maxW)*scale));
+      var cv=document.createElement("canvas"); cv.width=w; cv.height=h;
+      try{
+        cv.getContext("2d").drawImage(img,0,0,w,h);
+        var out=cv.toDataURL("image/png");
+        if(out.length>120000){ var q=0.9; do{ out=cv.toDataURL("image/jpeg",q); q-=0.12; } while(out.length>120000 && q>0.35); }
+        cb(out);
+      }catch(e){ cb(null); }
+    };
+    img.onerror=function(){ cb(null); };
+    var fr=new FileReader(); fr.onload=function(){ img.src=fr.result; }; fr.onerror=function(){ cb(null); }; fr.readAsDataURL(file);
+  }
+  function num(v){ var n=parseFloat(v); return isFinite(n)?n:0; }
+  function r2(v){ return Math.round(num(v)*100)/100; }
+  function cur(){ return state.settings.currency || "AED"; }
+  function amt(v){
+    v=num(v); var neg=v<0; v=Math.abs(v);
+    var s = (Math.round(v*100)%100===0)
+      ? v.toLocaleString("en-US",{maximumFractionDigits:0})
+      : v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+    return (neg?"-":"")+s;
+  }
+  function money(v){ return cur()+" "+amt(v); }
+  function toast(msg){
+    var t=document.createElement("div"); t.className="toast"; t.textContent=msg;
+    document.getElementById("toasts").appendChild(t);
+    setTimeout(function(){ t.style.opacity="0"; t.style.transition="opacity .3s"; }, 3400);
+    setTimeout(function(){ t.remove(); }, 3800);
+  }
+  function numToWords(n){
+    n=Math.round(num(n)); if(n===0) return "Zero";
+    var a=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+    var b=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+    function two(x){ return x<20 ? a[x] : b[Math.floor(x/10)] + (x%10?"-"+a[x%10]:""); }
+    function three(x){ return (x>=100 ? a[Math.floor(x/100)]+" Hundred"+(x%100?" ":"") : "") + (x%100 ? two(x%100) : ""); }
+    var scales=["","Thousand","Million","Billion","Trillion"], parts=[], i=0;
+    while(n>0){ var c=n%1000; if(c) parts.unshift(three(c)+(scales[i]?" "+scales[i]:"")); n=Math.floor(n/1000); i++; }
+    return parts.join(" ").trim();
+  }
+  function amountWords(v){
+    var whole=Math.floor(num(v)), sub=Math.round((num(v)-whole)*100);
+    var isAed=(cur()||"").toUpperCase()==="AED";
+    var unit=isAed?"Dirhams":(cur()||"").toUpperCase(), subUnit=isAed?"Fils":"";
+    return numToWords(whole)+" "+unit+(sub?(" and "+numToWords(sub)+(subUnit?" "+subUnit:"")):"")+" Only";
+  }
+
+  /* ============ State ============ */
+  var state = {
+    clients:{}, assignments:{}, invoices:{}, settings:Object.assign({}, DEFAULT_SETTINGS),
+    view:"dashboard", selMonth: ym(todayISO()), repFy: curFy(), ready:false
+  };
+  var $app = document.getElementById("app");
+  var $syncTag = document.getElementById("syncTag");
+
+  /* ============ Store (db or localStorage) ============ */
+  var store = {
+    mode:"local", db:null,
+    init:function(){
+      var self=this;
+      var p = (window.claude && window.claude.use) ? window.claude.use("db") : Promise.resolve(null);
+      Promise.resolve(p).then(function(db){
+        if(db){ self.mode="db"; self.db=db; self.subscribe(); setSync("db"); }
+        else { self.mode="local"; self.loadLocal(); markReady(); setSync("local"); }
+      }).catch(function(){ self.mode="local"; self.loadLocal(); markReady(); setSync("local"); });
+      setTimeout(function(){ if(!state.ready){ markReady(); } }, 11000);
+    },
+    subscribe:function(){
+      var self=this;
+      ["clients","assignments","invoices"].forEach(function(col){
+        self.db.collection(col).onSnapshot(function(snap){
+          var map={};
+          snap.docs.forEach(function(d){ if(d.exists) map[d.id]=d.data(); });
+          state[col]=map; markReady(); scheduleRender();
+        }, function(err){ console.warn("snapshot", col, err && err.code); });
+      });
+      self.db.doc("settings/business").onSnapshot(function(d){
+        state.settings = Object.assign({}, DEFAULT_SETTINGS, d.exists ? d.data() : {});
+        markReady(); scheduleRender();
+      }, function(err){ console.warn("settings snap", err && err.code); });
+    },
+    loadLocal:function(){
+      try{
+        var raw=localStorage.getItem(LS_KEY);
+        if(raw){
+          var o=JSON.parse(raw);
+          state.clients=o.clients||{}; state.assignments=o.assignments||{};
+          state.invoices=o.invoices||{}; state.settings=Object.assign({}, DEFAULT_SETTINGS, o.settings||{});
+        }
+      }catch(e){}
+    },
+    saveLocal:function(){
+      try{
+        localStorage.setItem(LS_KEY, JSON.stringify({
+          clients:state.clients, assignments:state.assignments, invoices:state.invoices, settings:state.settings
+        }));
+      }catch(e){}
+    },
+    set:function(col, id, obj){
+      var self=this;
+      if(col==="settings"){
+        state.settings = Object.assign({}, state.settings, obj);
+        if(self.mode==="db"){
+          self.db.doc("settings/business").set(deep(state.settings)).catch(function(){
+            self.db.doc("settings/business").set(deep(state.settings)).catch(function(){ toast("Could not save settings — check your connection."); });
+          });
+        } else { self.saveLocal(); }
+        scheduleRender(); return Promise.resolve();
+      }
+      state[col] = Object.assign({}, state[col]); state[col][id]=obj;
+      scheduleRender();
+      if(self.mode==="db"){
+        return self.db.doc(col+"/"+id).set(deep(obj)).catch(function(){
+          return self.db.doc(col+"/"+id).set(deep(obj)).catch(function(){ toast("Save failed — check your connection and try again."); });
+        });
+      } else { self.saveLocal(); return Promise.resolve(); }
+    },
+    del:function(col, id){
+      var self=this;
+      state[col] = Object.assign({}, state[col]); delete state[col][id];
+      scheduleRender();
+      if(self.mode==="db"){ return self.db.doc(col+"/"+id).delete().catch(function(){}); }
+      self.saveLocal(); return Promise.resolve();
+    }
+  };
+  function setSync(mode){
+    if(mode==="db"){ $syncTag.className="synced"; $syncTag.innerHTML='<i></i><span>Synced to your account</span>'; }
+    else { $syncTag.className="synced local"; $syncTag.innerHTML='<i></i><span>Saved on this device</span>'; }
+  }
+  function markReady(){ if(!state.ready){ state.ready=true; } scheduleRender(); }
+
+  var raf=null;
+  function scheduleRender(){ if(raf) return; raf=requestAnimationFrame(function(){ raf=null; render(); }); }
+
+  /* ============ Domain logic ============ */
+  function assignmentAppliesIn(a, sel){
+    if(!a || !a.active) return false;
+    if(a.startMonth && sel < a.startMonth) return false;
+    if(a.endMonth && sel > a.endMonth) return false;
+    var base = a.startMonth || sel;
+    var diff = monthsBetween(base, sel);
+    if(diff < 0) return false;
+    switch(a.frequency){
+      case "monthly": return true;
+      case "quarterly": return diff % 3 === 0;
+      case "annually": return diff % 12 === 0;
+      case "onetime": return diff === 0;
+      default: return true;
+    }
+  }
+  function nextInvoiceMonth(a){
+    var m = ym(todayISO());
+    for(var i=0;i<180;i++){ if(assignmentAppliesIn(a,m)) return m; m=addMonths(m,1); }
+    return null;
+  }
+  function invId(aid, sel){ return aid + "__" + sel; }
+  function clientName(id){ var c=state.clients[id]; return c ? c.name : "(client removed)"; }
+  function clientTRN(c){ return (c && (c.trn || c.gstin)) || ""; }
+  function invList(){ return Object.keys(state.invoices).map(function(k){ return state.invoices[k]; }); }
+
+  function defVat(){ return num(state.settings.defaultTaxRate); }
+
+  function getLines(inv){
+    if(inv.lineItems && inv.lineItems.length){
+      return inv.lineItems.map(function(li){
+        var hasQty = !(li.qty===""||li.qty==null);
+        var qty = hasQty ? num(li.qty) : 1;
+        var rate = num(li.rate);
+        var taxable = (li.taxable!==""&&li.taxable!=null) ? num(li.taxable) : qty*rate;
+        var vr = (li.vatRate===""||li.vatRate==null) ? num(inv.taxRate!=null?inv.taxRate:defVat()) : num(li.vatRate);
+        var vat = taxable*vr/100;
+        return { description:li.description||"", qty: hasQty?qty:"", rate:rate, vatRate:vr,
+          taxable:r2(taxable), vat:r2(vat), amount:r2(taxable+vat) };
+      });
+    }
+    var t=num(inv.amount), vr=num(inv.taxRate);
+    return [{ description:inv.description||"", qty:"", rate:t, vatRate:vr, taxable:r2(t), vat:r2(t*vr/100), amount:r2(t+t*vr/100) }];
+  }
+  function invoiceTotals(inv){
+    var lines=getLines(inv), taxable=0, vat=0;
+    lines.forEach(function(l){ taxable+=l.taxable; vat+=l.vat; });
+    taxable=r2(taxable); vat=r2(vat);
+    var grand=r2(taxable+vat), advance=num(inv.advancePaid), balance=r2(grand-advance);
+    return { taxable:taxable, vat:vat, grand:grand, advance:advance, balance:balance,
+      base:taxable, tax:vat, rate:(taxable? r2(vat/taxable*100):0) };
+  }
+  function invGrand(i){ return invoiceTotals(i).grand; }
+  function invBilled(i){ return (i.status==="raised"||i.status==="received") ? invGrand(i) : 0; }
+  function invCollected(i){
+    if(i.status!=="received") return 0;
+    return (i.receivedAmount!=="" && i.receivedAmount!=null) ? num(i.receivedAmount) : invGrand(i);
+  }
+  function suggestInvoiceNo(){
+    var p = state.settings.invoicePrefix || "";
+    var d = new Date(), yyyy=d.getFullYear(), mm=pad(d.getMonth()+1);
+    var max=0;
+    invList().forEach(function(inv){
+      var no=inv.invoiceNumber; if(!no) return;
+      if(p && String(no).indexOf(p)!==0) return;
+      var m=String(no).match(/(\d+)\s*$/); if(m) max=Math.max(max, parseInt(m[1],10));
+    });
+    var serial=String(max+1);
+    return p ? (p+"/"+yyyy+"/"+mm+"/"+serial) : (yyyy+"/"+mm+"/"+serial);
+  }
+
+  function makeInvoiceFromAssignment(a, sel){
+    var vr = num(a.taxRate!=null ? a.taxRate : defVat());
+    return {
+      id: invId(a.id, sel), assignmentId:a.id, clientId:a.clientId, periodKey:sel,
+      lineItems:[{ description:a.description||"", qty:1, rate:num(a.amount), vatRate:vr }],
+      description:a.description||"", amount:num(a.amount), taxRate:vr,
+      advancePaid:0, terms:(state.settings.terms||""),
+      invoiceDate: invoiceDateFor(sel, a.invoiceDay),
+      dueDate: invoiceDateFor(sel, a.invoiceDay),
+      invoiceNumber:"", status:"pending", raisedOn:"", receivedOn:"", receivedAmount:"",
+      notes:"", createdAt:Date.now()
+    };
+  }
+
+  function dashboardRows(sel){
+    var rows=[], seen={};
+    Object.keys(state.assignments).forEach(function(aid){
+      var a=state.assignments[aid];
+      if(assignmentAppliesIn(a, sel)){
+        var id=invId(aid, sel);
+        rows.push({ id:id, assignment:a, client:state.clients[a.clientId]||null, invoice:state.invoices[id]||null });
+        seen[id]=1;
+      }
+    });
+    Object.keys(state.invoices).forEach(function(k){
+      var inv=state.invoices[k];
+      if(inv.periodKey===sel && !seen[k]){
+        rows.push({ id:k, assignment:state.assignments[inv.assignmentId]||null, client:state.clients[inv.clientId]||null, invoice:inv });
+      }
+    });
+    rows.sort(function(x,y){
+      var cx=(x.client&&x.client.name||"~").toLowerCase(), cy=(y.client&&y.client.name||"~").toLowerCase();
+      if(cx!==cy) return cx<cy?-1:1;
+      var dx=(x.assignment&&x.assignment.description||x.invoice&&x.invoice.description||"").toLowerCase();
+      var dy=(y.assignment&&y.assignment.description||y.invoice&&y.invoice.description||"").toLowerCase();
+      return dx<dy?-1:dx>dy?1:0;
+    });
+    return rows;
+  }
+  function rowStatus(r){ return r.invoice ? r.invoice.status : "toraise"; }
+  function rowBase(r){ return r.invoice ? invoiceTotals(r.invoice).grand : num(r.assignment && r.assignment.amount); }
+  function rowInvDate(r){ return r.invoice ? r.invoice.invoiceDate : (r.assignment ? invoiceDateFor(state.selMonth, r.assignment.invoiceDay) : ""); }
+  function isOverdue(r){ var s=rowStatus(r); if(s==="received") return false; var d=rowInvDate(r); return d && d < todayISO(); }
+
+  function fyAggregate(fyStr){
+    var ms=fyMonths(fyStr), set={}; ms.forEach(function(m){ set[m]=1; });
+    var out={ count:0, billed:0, collected:0 };
+    invList().forEach(function(i){
+      if(!set[i.periodKey]) return;
+      out.count++; out.billed+=invBilled(i); out.collected+=invCollected(i);
+    });
+    out.outstanding = r2(out.billed - out.collected);
+    out.billed=r2(out.billed); out.collected=r2(out.collected);
+    return out;
+  }
+
+  /* ============ Render ============ */
+  function render(){
+    Array.prototype.forEach.call(document.querySelectorAll(".navbtn"), function(b){
+      b.classList.toggle("active", b.dataset.view===state.view);
+    });
+    if(!state.ready){ return; }
+    var v=state.view;
+    if(v==="dashboard") $app.innerHTML = viewDashboard();
+    else if(v==="clients") $app.innerHTML = viewClients();
+    else if(v==="assignments") $app.innerHTML = viewAssignments();
+    else if(v==="reports") $app.innerHTML = viewReports();
+    else if(v==="settings"){ $app.innerHTML = viewSettings(); wireSettings(); }
+  }
+  function firstRunNeeded(){ return Object.keys(state.clients).length===0 && Object.keys(state.assignments).length===0 && Object.keys(state.invoices).length===0; }
+
+  /* ---- Dashboard ---- */
+  function viewDashboard(){
+    var sel=state.selMonth;
+    var rows=dashboardRows(sel);
+    var t={ toRaise:{n:0,amt:0}, awaiting:{n:0,amt:0}, received:{n:0,amt:0}, overdue:{n:0,amt:0} };
+    rows.forEach(function(r){
+      var s=rowStatus(r), base=rowBase(r);
+      if(s==="toraise"||s==="pending"){ t.toRaise.n++; t.toRaise.amt+=base; }
+      else if(s==="raised"){ t.awaiting.n++; t.awaiting.amt+=base; }
+      else if(s==="received"){
+        t.received.n++;
+        t.received.amt += (r.invoice.receivedAmount!=="" && r.invoice.receivedAmount!=null) ? num(r.invoice.receivedAmount) : invGrand(r.invoice);
+      }
+      if(isOverdue(r)){ t.overdue.n++; t.overdue.amt+=base; }
+    });
+    var ungen = rows.filter(function(r){ return !r.invoice; }).length;
+    var anyInv = rows.some(function(r){ return r.invoice; });
+
+    var head = '<div class="phead"><div><h1>Dashboard</h1>'
+      + '<p>Month-by-month view of what to raise, what’s out, and what’s in.</p></div></div>';
+
+    var monthbar = '<div class="monthbar">'
+      + '<div class="nav"><button data-act="month" data-dir="-1" aria-label="Previous month">‹</button>'
+      + '<span>'+esc(monthLabel(sel))+'</span>'
+      + '<button data-act="month" data-dir="1" aria-label="Next month">›</button></div>'
+      + '<input type="month" value="'+esc(sel)+'" data-act="setmonth" aria-label="Pick month">'
+      + '<button class="btn ghost sm" data-act="month" data-dir="0">This month</button>'
+      + '<span class="grow"></span>'
+      + '<button class="btn sm" data-act="newInvoice">+ New invoice</button>'
+      + '</div>';
+
+    if(firstRunNeeded()) return head + monthbar + firstRunPanel();
+
+    var fa=fyAggregate(curFy());
+    var strip = '<div class="strip">'
+      + '<div><span class="lab">Year</span><b class="fyname">'+esc(fyPretty(curFy()))+'</b></div>'
+      + '<div><span class="lab">Invoices</span><b>'+fa.count+'</b></div>'
+      + '<div><span class="lab">Billed</span><b>'+esc(money(fa.billed))+'</b></div>'
+      + '<div><span class="lab">Collected</span><b>'+esc(money(fa.collected))+'</b></div>'
+      + '<div><span class="lab">Outstanding</span><b>'+esc(money(fa.outstanding))+'</b></div>'
+      + '</div>';
+
+    var headline = '<p class="headline"><b>'+t.toRaise.n+'</b> '+(t.toRaise.n===1?"invoice":"invoices")+' to raise for <b>'
+      + esc(monthLabel(sel))+'</b> · '+esc(money(t.toRaise.amt))+(t.overdue.n ? ' · <b style="color:var(--s-overdue)">'+t.overdue.n+' overdue</b>' : '') + '</p>';
+
+    var tiles = '<div class="tiles">'
+      + tile("toraise","To raise", t.toRaise.n, money(t.toRaise.amt))
+      + tile("awaiting","Awaiting receipt", t.awaiting.n, money(t.awaiting.amt))
+      + tile("received","Received", t.received.n, money(t.received.amt))
+      + tile("overdue","Overdue", t.overdue.n, money(t.overdue.amt))
+      + '</div>';
+
+    var tableRows = rows.map(dashRow).join("");
+    if(!rows.length){
+      tableRows = '<tr><td colspan="7"><div class="empty" style="padding:32px"><p>No assignments fall in '+esc(monthLabel(sel))+'. '
+        + 'Add one under <a href="#" data-act="nav" data-view="assignments">Assignments</a>, use <b>+ New invoice</b>, or pick another month.</p></div></td></tr>';
+    }
+
+    var acts = '<div class="rowbtns">'
+      + (ungen>0 ? '<button class="btn primary sm" data-act="genAll">Generate '+ungen+'</button>' : '')
+      + (anyInv ? '<button class="btn sm" data-act="printMonthAll">Print all invoices</button>' : '')
+      + '<button class="btn sm" data-act="expMonth">Export to Excel</button>'
+      + '</div>';
+
+    var card = '<div class="card">'
+      + '<div class="card-h"><h2>'+esc(monthShort(sel))+' — invoice ledger</h2>'+acts+'</div>'
+      + '<div class="scroll"><table><thead><tr>'
+      + '<th>Client</th><th>Assignment</th><th>Invoice date</th><th>No.</th><th class="num">Amount</th>'
+      + '<th>Status</th><th class="num"></th></tr></thead><tbody>'
+      + tableRows + '</tbody></table></div></div>';
+
+    return head + monthbar + strip + headline + tiles + card;
+  }
+
+  function tile(cls,k,n,amtStr){
+    return '<div class="tile '+cls+'"><div class="k">'+esc(k)+'</div><div class="n mono">'+n+'</div><div class="amt mono">'+esc(amtStr)+'</div></div>';
+  }
+
+  function dashRow(r){
+    var s=rowStatus(r);
+    var od=isOverdue(r);
+    var client = r.client ? esc(r.client.name) : '<span class="muted">(client removed)</span>';
+    var desc = esc((r.assignment&&r.assignment.description) || (r.invoice&&r.invoice.description) || "—");
+    var freq = r.assignment ? '<div class="sub2">'+esc(FREQ[r.assignment.frequency]||"")+'</div>'
+             : (r.invoice ? '<div class="sub2">Ad-hoc</div>' : '');
+    var invDate = fmtDate(rowInvDate(r));
+    var no = (r.invoice && r.invoice.invoiceNumber) ? esc(r.invoice.invoiceNumber) : '<span class="muted">—</span>';
+    var amtCell, statusCell, actions;
+
+    if(!r.invoice){
+      amtCell = money(rowBase(r));
+      statusCell = '<span class="pill toraise">To&nbsp;raise</span>' + (od?' <span class="pill overdue">Overdue</span>':'');
+      actions = '<button class="btn sm" data-act="genOne" data-id="'+esc(r.id)+'">Generate</button>';
+    } else {
+      var tot=invoiceTotals(r.invoice);
+      amtCell = money(tot.grand) + (tot.advance ? '<div class="sub2">bal '+esc(money(tot.balance))+'</div>' : (tot.vat ? '<div class="sub2">net '+esc(money(tot.taxable))+'</div>' : ''));
+      statusCell = segmented(r.invoice) + (od?' <span class="pill overdue" style="margin-left:6px">Overdue</span>':'');
+      var btns=[];
+      if(s==="pending") btns.push('<button class="btn sm primary" data-act="quick" data-id="'+esc(r.id)+'" data-to="raised">Mark raised</button>');
+      else if(s==="raised") btns.push('<button class="btn sm primary" data-act="quick" data-id="'+esc(r.id)+'" data-to="received">Mark received</button>');
+      else if(s==="received"){
+        var got=(r.invoice.receivedAmount!==""&&r.invoice.receivedAmount!=null)?num(r.invoice.receivedAmount):tot.grand;
+        btns.push('<span class="sub2">Received '+esc(fmtDate(r.invoice.receivedOn))+' · '+esc(money(got))+'</span>');
+      }
+      btns.push('<button class="btn sm" data-act="editInv" data-id="'+esc(r.id)+'">Edit</button>');
+      btns.push('<button class="btn sm" data-act="printInv" data-id="'+esc(r.id)+'">Print</button>');
+      actions = '<div class="rowbtns">'+btns.join("")+'</div>';
+    }
+
+    return '<tr>'
+      + '<td class="cli">'+client+'</td>'
+      + '<td>'+desc+freq+'</td>'
+      + '<td class="mono">'+esc(invDate)+'</td>'
+      + '<td class="mono">'+no+'</td>'
+      + '<td class="num">'+amtCell+'</td>'
+      + '<td>'+statusCell+'</td>'
+      + '<td class="num">'+actions+'</td>'
+      + '</tr>';
+  }
+
+  function segmented(inv){
+    var s=inv.status;
+    function seg(val,label,cls){
+      return '<button class="'+(s===val?"on "+cls:"")+'" data-act="seg" data-id="'+esc(inv.id)+'" data-to="'+val+'">'
+        + (s===val?tickSvg():"") + esc(label) + '</button>';
+    }
+    return '<div class="seg">' + seg("pending","Pending","s-pending") + seg("raised","Raised","s-raised") + seg("received","Received","s-received") + '</div>';
+  }
+  function tickSvg(){ return '<svg class="tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 8.5l3.2 3.2L13 5"/></svg>'; }
+
+  function firstRunPanel(){
+    var hasBiz = !!state.settings.businessName;
+    var hasClient = Object.keys(state.clients).length>0;
+    var hasAssign = Object.keys(state.assignments).length>0;
+    function step(done,n,label,view){
+      return '<button class="'+(done?"done":"")+'" data-act="nav" data-view="'+view+'">'
+        + '<span class="step">'+(done?"✓":n)+'</span><span>'+esc(label)+'</span></button>';
+    }
+    return '<div class="card"><div class="empty">'
+      + '<h2>Welcome to your Billing Book</h2>'
+      + '<p>Set up once, then each month this dashboard tells you exactly which invoices to raise and tracks them through to payment.</p>'
+      + '<div class="checklist">'
+      + step(hasBiz,1,"Add your company details","settings")
+      + step(hasClient,2,"Add your first client","clients")
+      + step(hasAssign,3,"Add a recurring assignment","assignments")
+      + '</div></div></div>';
+  }
+
+  /* ---- Clients ---- */
+  function viewClients(){
+    var ids=Object.keys(state.clients).sort(function(a,b){ return (state.clients[a].name||"").toLowerCase()<(state.clients[b].name||"").toLowerCase()?-1:1; });
+    var head='<div class="phead"><div><h1>Clients</h1><p>'+ids.length+' client'+(ids.length===1?"":"s")+' on your books.</p></div>'
+      + '<button class="btn primary" data-act="addClient">Add client</button></div>';
+    if(!ids.length){
+      return head + '<div class="card"><div class="empty"><h2>No clients yet</h2><p>Add a client, then attach the assignments you invoice them for.</p>'
+        + '<button class="btn primary" data-act="addClient">Add client</button></div></div>';
+    }
+    var rows=ids.map(function(id){
+      var c=state.clients[id];
+      var acount=Object.keys(state.assignments).filter(function(k){ return state.assignments[k].clientId===id; }).length;
+      return '<tr>'
+        + '<td class="cli">'+esc(c.name)+ (c.contact?'<div class="sub2">'+esc(c.contact)+'</div>':'') +'</td>'
+        + '<td>'+(c.email?esc(c.email):'<span class="muted">—</span>')+ (c.phone?'<div class="sub2">'+esc(c.phone)+'</div>':'') +'</td>'
+        + '<td class="mono">'+(clientTRN(c)?esc(clientTRN(c)):'<span class="muted">—</span>')+'</td>'
+        + '<td class="num">'+acount+'</td>'
+        + '<td class="num"><div class="rowbtns">'
+        + '<button class="btn sm" data-act="editClient" data-id="'+esc(id)+'">Edit</button>'
+        + '<button class="btn sm danger" data-act="delClient" data-id="'+esc(id)+'">Delete</button>'
+        + '</div></td></tr>';
+    }).join("");
+    return head + '<div class="card"><div class="scroll"><table><thead><tr>'
+      + '<th>Client</th><th>Contact</th><th>TRN</th><th class="num">Assignments</th><th class="num"></th>'
+      + '</tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+  }
+
+  /* ---- Assignments ---- */
+  function viewAssignments(){
+    var ids=Object.keys(state.assignments);
+    var head='<div class="phead"><div><h1>Assignments</h1><p>Recurring work you invoice for — the source of each month’s invoice list.</p></div>'
+      + '<button class="btn primary" data-act="addAssign"'+(Object.keys(state.clients).length?"":' disabled')+'>Add assignment</button></div>';
+    if(!ids.length){
+      return head + '<div class="card"><div class="empty"><h2>No assignments yet</h2>'
+        + '<p>An assignment is one recurring service for one client — a monthly retainer, a quarterly filing, an annual renewal fee.</p>'
+        + (Object.keys(state.clients).length
+            ? '<button class="btn primary" data-act="addAssign">Add assignment</button>'
+            : '<button class="btn primary" data-act="nav" data-view="clients">Add a client first</button>')
+        + '</div></div>';
+    }
+    var byClient={};
+    ids.forEach(function(id){ var a=state.assignments[id]; (byClient[a.clientId]=byClient[a.clientId]||[]).push(id); });
+    var clientOrder=Object.keys(byClient).sort(function(a,b){ return clientName(a).toLowerCase()<clientName(b).toLowerCase()?-1:1; });
+
+    var annual=0, onetimeCount=0;
+    ids.forEach(function(id){ var a=state.assignments[id]; if(!a.active) return;
+      if(a.frequency==="onetime") onetimeCount++; else annual += num(a.amount)*(FREQ_PER_YEAR[a.frequency]||0);
+    });
+
+    var body=clientOrder.map(function(cid){
+      var rows=byClient[cid].sort(function(a,b){ return (state.assignments[a].description||"").toLowerCase()<(state.assignments[b].description||"").toLowerCase()?-1:1; })
+      .map(function(id){
+        var a=state.assignments[id];
+        var nm=nextInvoiceMonth(a);
+        return '<tr'+(a.active?"":' style="opacity:.55"')+'>'
+          + '<td>'+esc(a.description||"—")+ (a.notes?'<div class="sub2">'+esc(a.notes)+'</div>':'') +'</td>'
+          + '<td><span class="freq">'+esc(FREQ[a.frequency]||a.frequency)+'</span></td>'
+          + '<td class="num">'+esc(money(a.amount))+ (num(a.taxRate)?'<div class="sub2">+'+esc(a.taxRate)+'% VAT</div>':'') +'</td>'
+          + '<td class="mono">day '+esc(clampDay(2000,1,a.invoiceDay))+'</td>'
+          + '<td class="mono">'+(nm?esc(monthShort(nm)):'<span class="muted">—</span>')+'</td>'
+          + '<td class="num"><div class="rowbtns">'
+          + '<button class="btn sm" data-act="toggleActive" data-id="'+esc(id)+'">'+(a.active?"Pause":"Resume")+'</button>'
+          + '<button class="btn sm" data-act="editAssign" data-id="'+esc(id)+'">Edit</button>'
+          + '<button class="btn sm danger" data-act="delAssign" data-id="'+esc(id)+'">Delete</button>'
+          + '</div></td></tr>';
+      }).join("");
+      return '<div class="card"><div class="card-h"><h2>'+esc(clientName(cid))+'</h2>'
+        + '<span class="sub">'+byClient[cid].length+' assignment'+(byClient[cid].length===1?"":"s")+'</span></div>'
+        + '<div class="scroll"><table><thead><tr>'
+        + '<th>Assignment</th><th>Cycle</th><th class="num">Fee</th><th>Inv. day</th><th>Next invoice</th><th class="num"></th>'
+        + '</tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+    }).join("");
+
+    var footer='<div class="card"><div class="foot-tot">'
+      + '<span>Annualised recurring fees <b>'+esc(money(annual))+'</b></span>'
+      + (onetimeCount?'<span>'+onetimeCount+' one-time assignment'+(onetimeCount===1?"":"s")+' (not annualised)</span>':'')
+      + '</div></div>';
+
+    return head + body + footer;
+  }
+
+  /* ---- Reports ---- */
+  function viewReports(){
+    var fy=state.repFy, ms=fyMonths(fy), inSet={}; ms.forEach(function(m){ inSet[m]=1; });
+
+    var head='<div class="phead"><div><h1>Reports</h1><p>Pivot of invoices and amounts, and where your money is stuck.</p></div>'
+      + '<div style="display:flex;align-items:center;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface)">'
+      + '<button class="btn ghost sm" data-act="fy" data-dir="-1">‹</button>'
+      + '<span style="font-family:Spectral,Georgia,serif;font-weight:600;padding:0 8px">Year '+esc(fyPretty(fy))+'</span>'
+      + '<button class="btn ghost sm" data-act="fy" data-dir="1">›</button>'
+      + '<button class="btn ghost sm" data-act="fy" data-dir="0">Now</button>'
+      + '</div></div>';
+
+    var tI=0,tB=0,tC=0;
+    var mrows=ms.map(function(m){
+      var invs=invList().filter(function(i){ return i.periodKey===m; });
+      var cnt=invs.length, billed=0, coll=0;
+      invs.forEach(function(i){ billed+=invBilled(i); coll+=invCollected(i); });
+      tI+=cnt; tB+=billed; tC+=coll;
+      return '<tr><td class="mono">'+esc(monthShort(m))+'</td><td class="num">'+cnt+'</td>'
+        + '<td class="num">'+esc(money(billed))+'</td><td class="num">'+esc(money(coll))+'</td>'
+        + '<td class="num">'+esc(money(billed-coll))+'</td></tr>';
+    }).join("");
+    var monthlyCard='<div class="card"><div class="card-h"><h2>Monthly pivot — '+esc(fyPretty(fy))+'</h2>'
+      + '<button class="btn sm" data-act="expPivotM">Export to Excel</button></div>'
+      + '<div class="scroll"><table><thead><tr><th>Month</th><th class="num">Invoices</th><th class="num">Billed</th><th class="num">Collected</th><th class="num">Outstanding</th></tr></thead>'
+      + '<tbody>'+mrows+'</tbody>'
+      + '<tfoot><tr><td>Total</td><td class="num">'+tI+'</td><td class="num">'+esc(money(tB))+'</td><td class="num">'+esc(money(tC))+'</td><td class="num">'+esc(money(tB-tC))+'</td></tr></tfoot>'
+      + '</table></div></div>';
+
+    var cagg={};
+    invList().forEach(function(i){
+      if(!inSet[i.periodKey]) return;
+      var id=i.clientId||"?"; var a=cagg[id]||(cagg[id]={cnt:0,b:0,c:0});
+      a.cnt++; a.b+=invBilled(i); a.c+=invCollected(i);
+    });
+    var cids=Object.keys(cagg).sort(function(x,y){ return (cagg[y].b-cagg[y].c)-(cagg[x].b-cagg[x].c) || cagg[y].b-cagg[x].b; });
+    var crows = cids.length ? cids.map(function(id){ var a=cagg[id];
+      return '<tr><td class="cli">'+esc(clientName(id))+'</td><td class="num">'+a.cnt+'</td>'
+        + '<td class="num">'+esc(money(a.b))+'</td><td class="num">'+esc(money(a.c))+'</td><td class="num">'+esc(money(a.b-a.c))+'</td></tr>';
+    }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center;padding:26px">No invoices in this financial year yet.</td></tr>';
+    var clientCard='<div class="card"><div class="card-h"><h2>By client — '+esc(fyPretty(fy))+'</h2>'
+      + '<button class="btn sm" data-act="expPivotC">Export to Excel</button></div>'
+      + '<div class="scroll"><table><thead><tr><th>Client</th><th class="num">Invoices</th><th class="num">Billed</th><th class="num">Collected</th><th class="num">Outstanding</th></tr></thead>'
+      + '<tbody>'+crows+'</tbody></table></div></div>';
+
+    var bk=[{l:"0–30 days",n:0,v:0},{l:"31–60 days",n:0,v:0},{l:"61–90 days",n:0,v:0},{l:"Over 90 days",n:0,v:0}];
+    var od=[];
+    invList().forEach(function(i){
+      if(i.status!=="raised") return;
+      var d=Math.max(0, daysBetween(i.invoiceDate, todayISO()));
+      var bi = d<=30?0 : d<=60?1 : d<=90?2 : 3;
+      bk[bi].n++; bk[bi].v+=invGrand(i);
+      od.push({i:i, d:d});
+    });
+    od.sort(function(a,b){ return b.d-a.d; });
+    var ageCells=bk.map(function(b,ix){
+      return '<div class="c'+(ix>=2&&b.n?' hot':'')+'"><div class="k">'+esc(b.l)+'</div><div class="n mono">'+b.n+'</div><div class="v">'+esc(money(b.v))+'</div></div>';
+    }).join("");
+    var odRows = od.length ? od.slice(0,80).map(function(x){
+      return '<tr><td class="cli">'+esc(clientName(x.i.clientId))+'</td>'
+        + '<td class="mono">'+esc(x.i.invoiceNumber||"—")+'</td>'
+        + '<td class="mono">'+esc(fmtDate(x.i.invoiceDate))+'</td>'
+        + '<td class="num">'+x.d+' days</td>'
+        + '<td class="num">'+esc(money(invGrand(x.i)))+'</td>'
+        + '<td class="num"><button class="btn sm" data-act="editInv" data-id="'+esc(x.i.id)+'">Open</button></td></tr>';
+    }).join("") : '<tr><td colspan="6" class="muted" style="text-align:center;padding:26px">Nothing outstanding — every raised invoice is received.</td></tr>';
+    var ageCard='<div class="card"><div class="card-h"><h2>Receivables ageing</h2><span class="sub">raised but not yet received, as of today</span></div>'
+      + '<div class="agecells">'+ageCells+'</div>'
+      + '<div class="scroll"><table><thead><tr><th>Client</th><th>No.</th><th>Invoice date</th><th class="num">Outstanding for</th><th class="num">Amount</th><th class="num"></th></tr></thead>'
+      + '<tbody>'+odRows+'</tbody></table></div></div>';
+
+    return head + monthlyCard + clientCard + ageCard;
+  }
+
+  /* ---- Settings ---- */
+  var settingsTab = "profile";
+  var SET_TABS = [["profile","Company profile"],["format","Invoice format"],["data","Data & backup"]];
+  function setFld(name,label,val,attrs,hint){
+    return '<label class="fld">'+esc(label)+(hint?' <span class="hint">'+esc(hint)+'</span>':'')
+      + '<input name="'+name+'" value="'+esc(val==null?"":val)+'" '+(attrs||"")+'></label>';
+  }
+  function setTa(name,label,val,hint){
+    return '<label class="fld full">'+esc(label)+(hint?' <span class="hint">'+esc(hint)+'</span>':'')
+      + '<textarea name="'+name+'">'+esc(val==null?"":val)+'</textarea></label>';
+  }
+
+  function viewSettings(){
+    var s=state.settings;
+    var tabbar='<div class="tabbar">'+SET_TABS.map(function(tb){
+      return '<button class="tab'+(settingsTab===tb[0]?" on":"")+'" data-act="settab" data-tab="'+tb[0]+'">'+esc(tb[1])+'</button>';
+    }).join("")+'</div>';
+    var panel = settingsTab==="format" ? settingsFormatPanel(s)
+              : settingsTab==="data" ? settingsDataPanel()
+              : settingsProfilePanel(s);
+    return '<div class="phead"><div><h1>Settings</h1><p>The invoice layout is fixed — only the details below are editable.</p></div></div>'
+      + tabbar + panel;
+  }
+
+  function settingsProfilePanel(s){
+    return '<form id="profileForm" class="card"><div class="modal-body">'
+      + '<div class="fgrid">'
+      + setFld("businessName","Company name", s.businessName, 'placeholder="Company name as it should print"')
+      + setFld("businessTagline","Tagline / sub-line", s.businessTagline, 'placeholder="optional"')
+      + setTa("address","Company address", s.address, "prints under the company name")
+      + setFld("phone","Phone", s.phone, "")
+      + setFld("email","Email", s.email, "")
+      + setFld("trn","Company TRN", s.trn, 'placeholder="leave blank for “Unregistered”"')
+      + '</div>'
+      + '<div class="fld full" style="margin-top:4px">Company logo <span class="hint">printed top-left on the invoice (PNG or JPG)</span>'
+      +   '<div class="rowbtns" style="justify-content:flex-start;align-items:center;gap:10px;margin-top:5px">'
+      +     (s.logo
+            ? '<img src="'+esc(s.logo)+'" alt="logo" style="max-height:46px;max-width:180px;border:1px solid var(--line);border-radius:6px;background:#fff;padding:4px">'
+            : '<span class="sub2">No logo set</span>')
+      +     '<label class="btn sm" style="cursor:pointer">'+(s.logo?"Replace":"Upload")+'<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden></label>'
+      +     (s.logo?'<button type="button" class="btn sm danger" id="logoRemove">Remove</button>':'')
+      +   '</div>'
+      + '</div>'
+      + '<div class="modal-foot" style="padding:0;border-top:0"><button type="submit" class="btn primary">Save company profile</button></div>'
+      + '</div></form>';
+  }
+
+  function settingsFormatPanel(s){
+    return '<form id="formatForm" class="card"><div class="modal-body">'
+      + '<div class="fgrid">'
+      + setFld("invoicePrefix","Invoice number prefix", s.invoicePrefix, 'placeholder="e.g. TCG"', "builds PREFIX/YYYY/MM/serial")
+      + setFld("currency","Currency", s.currency, 'maxlength="4"')
+      + setFld("defaultTaxRate","Default VAT rate %", s.defaultTaxRate, 'type="number" min="0" step="0.01"', "0 = no VAT line")
+      + setFld("terms","Default payment terms", s.terms, "", "prints in the Terms field")
+      + '</div>'
+      + setTa("bankDetails","Bank details", s.bankDetails, "prints as the BANK DETAILS block")
+      + setTa("termsConditions","Terms & Conditions", s.termsConditions, "one point per line")
+      + setTa("footerNote","Footer note", s.footerNote, "small centred line at the bottom of the invoice")
+      + '<div class="modal-foot" style="padding:0;border-top:0"><button type="submit" class="btn primary">Save invoice format</button></div>'
+      + '</div></form>';
+  }
+
+  function settingsDataPanel(){
+    var counts = Object.keys(state.clients).length+" clients · " + Object.keys(state.assignments).length+" assignments · " + Object.keys(state.invoices).length+" invoices";
+    return '<div class="card"><div class="card-h"><h2>Data &amp; backup</h2><span class="sub">'+esc(counts)+'</span></div>'
+      + '<div class="modal-body">'
+      + '<p class="note">Excel exports are CSV files — double-click to open in Excel. The full backup is a JSON file you can restore here later.</p>'
+      + '<div class="rowbtns" style="justify-content:flex-start">'
+      + '<button class="btn" data-act="expAll">Export all invoices (Excel)</button>'
+      + '<button class="btn" data-act="exportData">Download full backup (JSON)</button>'
+      + '<label class="btn" style="cursor:pointer">Restore from backup<input type="file" id="importFile" accept="application/json,.json" hidden></label>'
+      + '</div></div></div>';
+  }
+
+  function wireSettings(){
+    var pf=document.getElementById("profileForm");
+    if(pf){
+      pf.addEventListener("submit", function(e){
+        e.preventDefault();
+        var fd=new FormData(pf), obj={};
+        ["businessName","businessTagline","address","phone","email","trn"].forEach(function(k){ obj[k]=(fd.get(k)||"").trim(); });
+        store.set("settings", null, obj);
+        toast("Company profile saved");
+      });
+    }
+    var ff=document.getElementById("formatForm");
+    if(ff){
+      ff.addEventListener("submit", function(e){
+        e.preventDefault();
+        var fd=new FormData(ff), obj={};
+        ["invoicePrefix","currency","terms","bankDetails","termsConditions","footerNote"].forEach(function(k){ obj[k]=(fd.get(k)||"").trim(); });
+        obj.defaultTaxRate = num(fd.get("defaultTaxRate"));
+        if(!obj.currency) obj.currency="AED";
+        store.set("settings", null, obj);
+        toast("Invoice format saved");
+      });
+    }
+    var lf=document.getElementById("logoFile");
+    if(lf){
+      lf.addEventListener("change", function(){
+        var f=lf.files[0]; lf.value="";
+        if(!f) return;
+        if(f.size > 6*1024*1024){ toast("Image is too large — pick one under 6 MB"); return; }
+        toast("Processing logo…");
+        resizeImage(f, 360, function(dataUrl){
+          if(!dataUrl){ toast("Couldn’t read that image — try a PNG or JPG"); return; }
+          store.set("settings", null, { logo: dataUrl });
+          toast("Logo updated");
+        });
+      });
+    }
+    var lr=document.getElementById("logoRemove");
+    if(lr){ lr.addEventListener("click", function(){ store.set("settings", null, { logo:"" }); toast("Logo removed"); }); }
+
+    var imp=document.getElementById("importFile");
+    if(imp){
+      imp.addEventListener("change", function(){
+        var file=imp.files[0]; if(!file) return;
+        var reader=new FileReader();
+        reader.onload=function(){
+          var data;
+          try{ data=JSON.parse(reader.result); }catch(e){ toast("That file isn’t valid JSON"); return; }
+          if(!data || typeof data!=="object"){ toast("Unrecognised backup file"); return; }
+          confirmDialog({
+            title:"Restore from backup?",
+            body:"This replaces your current clients, assignments, invoices and settings with the contents of <b>"+esc(file.name)+"</b>. This can’t be undone.",
+            danger:true, okLabel:"Restore",
+            onOk:function(){ doImport(data); }
+          });
+        };
+        reader.readAsText(file);
+        imp.value="";
+      });
+    }
+  }
+
+  function doImport(data){
+    var cols=["clients","assignments","invoices"], writes=[];
+    cols.forEach(function(col){
+      var incoming=data[col]||{};
+      Object.keys(state[col]).forEach(function(id){ if(!incoming[id]) writes.push(["del",col,id,null]); });
+      Object.keys(incoming).forEach(function(id){ writes.push(["set",col,id,incoming[id]]); });
+    });
+    if(data.settings) writes.push(["set","settings",null,Object.assign({}, DEFAULT_SETTINGS, data.settings)]);
+    toast("Restoring "+writes.length+" records…");
+    (function next(i){
+      if(i>=writes.length){ toast("Restore complete"); scheduleRender(); return; }
+      var w=writes[i];
+      Promise.resolve(w[0]==="del" ? store.del(w[1],w[2]) : store.set(w[1],w[2],w[3])).then(function(){ next(i+1); });
+    })(0);
+  }
+
+  /* ============ Event delegation ============ */
+  document.addEventListener("click", function(e){
+    var el=e.target.closest("[data-act]");
+    if(!el) return;
+    var act=el.dataset.act;
+    if(act==="nav"){ e.preventDefault(); state.view=el.dataset.view; render(); window.scrollTo(0,0); return; }
+    if(act==="month"){
+      var dir=parseInt(el.dataset.dir,10);
+      state.selMonth = dir===0 ? ym(todayISO()) : addMonths(state.selMonth, dir);
+      render(); return;
+    }
+    if(act==="fy"){
+      var fd=parseInt(el.dataset.dir,10);
+      state.repFy = fd===0 ? curFy() : shiftFy(state.repFy, fd);
+      render(); return;
+    }
+    var H=handlers[act];
+    if(H){ e.preventDefault(); H(el); }
+  });
+  document.addEventListener("change", function(e){
+    var el=e.target.closest('[data-act="setmonth"]');
+    if(el && el.value){ state.selMonth=el.value; render(); }
+  });
+
+  var handlers = {
+    theme:function(){
+      var curT=document.documentElement.getAttribute("data-theme");
+      var mqlDark=window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      var next = curT ? (curT==="dark"?"light":"dark") : (mqlDark?"light":"dark");
+      document.documentElement.setAttribute("data-theme", next);
+      try{ localStorage.setItem("bb-theme", next); }catch(e){}
+    },
+    settab:function(el){ settingsTab=el.dataset.tab; render(); window.scrollTo(0,0); },
+    genAll:function(){
+      var rows=dashboardRows(state.selMonth).filter(function(r){ return !r.invoice && r.assignment; });
+      if(!rows.length) return;
+      rows.forEach(function(r){ var inv=makeInvoiceFromAssignment(r.assignment, state.selMonth); store.set("invoices", inv.id, inv); });
+      toast(rows.length+" invoice"+(rows.length===1?"":"s")+" generated. Use “Print all invoices” to save the PDFs, or “Export to Excel” for the list.");
+    },
+    genOne:function(el){
+      var r=findRow(el.dataset.id);
+      if(!r || !r.assignment) return;
+      var inv=makeInvoiceFromAssignment(r.assignment, state.selMonth);
+      store.set("invoices", inv.id, inv);
+      toast("Invoice generated — pending");
+    },
+    seg:function(el){ setStatus(el.dataset.id, el.dataset.to); },
+    quick:function(el){ setStatus(el.dataset.id, el.dataset.to); },
+    editInv:function(el){ openInvoiceModal(el.dataset.id); },
+    printInv:function(el){ printInvoices([el.dataset.id]); },
+    printMonthAll:function(){
+      var ids=dashboardRows(state.selMonth).filter(function(r){ return r.invoice; }).map(function(r){ return r.invoice.id; });
+      if(!ids.length){ toast("No invoices generated for this month yet"); return; }
+      printInvoices(ids);
+    },
+    newInvoice:function(){ openNewInvoiceModal(); },
+    addClient:function(){ openClientModal(null); },
+    editClient:function(el){ openClientModal(el.dataset.id); },
+    delClient:function(el){
+      var id=el.dataset.id, c=state.clients[id];
+      var n=Object.keys(state.assignments).filter(function(k){ return state.assignments[k].clientId===id; }).length;
+      if(n){ toast("Remove this client’s "+n+" assignment"+(n===1?"":"s")+" first"); return; }
+      confirmDialog({ title:"Delete client?", body:"Delete <b>"+esc(c.name)+"</b>? Their past invoices stay in the ledger.", danger:true, okLabel:"Delete",
+        onOk:function(){ store.del("clients", id); toast("Client deleted"); } });
+    },
+    addAssign:function(){ if(!Object.keys(state.clients).length){ toast("Add a client first"); return; } openAssignModal(null); },
+    editAssign:function(el){ openAssignModal(el.dataset.id); },
+    toggleActive:function(el){
+      var src=state.assignments[el.dataset.id]; if(!src) return;
+      var a=clone(src); a.active=!a.active; store.set("assignments", a.id, a);
+    },
+    delAssign:function(el){
+      var id=el.dataset.id, a=state.assignments[id];
+      confirmDialog({ title:"Delete assignment?", body:"Delete <b>"+esc(a.description||"this assignment")+"</b>? Invoices already generated from it stay in the ledger.", danger:true, okLabel:"Delete",
+        onOk:function(){ store.del("assignments", id); toast("Assignment deleted"); } });
+    },
+    exportData:function(){ exportBackup(); },
+    expAll:function(){ exportInvoicesCSV(invList(), "billing-book-all-invoices.csv"); },
+    expMonth:function(){
+      var invs=dashboardRows(state.selMonth).filter(function(r){ return r.invoice; }).map(function(r){ return r.invoice; });
+      if(!invs.length){ toast("Nothing to export — generate this month’s invoices first"); return; }
+      exportInvoicesCSV(invs, "billing-"+state.selMonth+".csv");
+    },
+    expPivotM:function(){ exportMonthlyPivotCSV(state.repFy); },
+    expPivotC:function(){ exportClientPivotCSV(state.repFy); }
+  };
+
+  function findRow(id){ return dashboardRows(state.selMonth).filter(function(r){ return r.id===id; })[0] || null; }
+
+  function setStatus(id, to){
+    var src=state.invoices[id], inv;
+    if(src){ inv=clone(src); }
+    else {
+      var r=findRow(id);
+      if(!r || !r.assignment) return;
+      inv=makeInvoiceFromAssignment(r.assignment, state.selMonth);
+    }
+    inv.status=to;
+    if(to==="raised" || to==="received"){
+      if(!inv.raisedOn) inv.raisedOn=todayISO();
+      if(!inv.invoiceNumber) inv.invoiceNumber=suggestInvoiceNo();
+    }
+    if(to==="received"){
+      if(!inv.receivedOn) inv.receivedOn=todayISO();
+      if(inv.receivedAmount==="" || inv.receivedAmount==null) inv.receivedAmount=invoiceTotals(inv).balance || invoiceTotals(inv).grand;
+    }
+    if(to==="pending"){ inv.raisedOn=""; inv.receivedOn=""; inv.receivedAmount=""; }
+    if(to==="raised"){ inv.receivedOn=""; inv.receivedAmount=""; }
+    store.set("invoices", inv.id, inv);
+  }
+
+  /* ============ Modals ============ */
+  var escHandler=null;
+  function openModal(opts){
+    closeModal();
+    var ov=document.createElement("div");
+    ov.className="overlay"; ov.id="modal-overlay";
+    ov.innerHTML='<div class="modal '+(opts.wide?"wide":"")+'" role="dialog" aria-modal="true" aria-label="'+esc(opts.title)+'">'
+      + '<div class="modal-head"><h2>'+esc(opts.title)+'</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>'
+      + '<form id="modal-form" class="modal-body">'+opts.body+'</form>'
+      + '<div class="modal-foot">'
+      + '<button type="button" class="btn ghost" data-close>Cancel</button>'
+      + '<button type="submit" form="modal-form" class="btn '+(opts.danger?"danger":"primary")+'">'+esc(opts.okLabel||"Save")+'</button>'
+      + '</div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener("click", function(e){
+      if(e.target===ov || (e.target.closest && e.target.closest("[data-close]"))) closeModal();
+    });
+    var formEl=ov.querySelector("#modal-form");
+    formEl.addEventListener("submit", function(e){ e.preventDefault(); opts.onSave(e.target); });
+    if(opts.onMount) opts.onMount(formEl);
+    escHandler=function(e){ if(e.key==="Escape") closeModal(); };
+    document.addEventListener("keydown", escHandler);
+    var first=ov.querySelector("input,select,textarea"); if(first) first.focus();
+  }
+  function closeModal(){
+    var ov=document.getElementById("modal-overlay");
+    if(ov) ov.remove();
+    if(escHandler){ document.removeEventListener("keydown", escHandler); escHandler=null; }
+  }
+  function confirmDialog(opts){
+    openModal({ title:opts.title, okLabel:opts.okLabel||"Confirm", danger:opts.danger,
+      body:'<p class="note">'+opts.body+'</p>', onSave:function(){ closeModal(); opts.onOk(); } });
+  }
+  function fld(name,label,val,attrs,hint,full){
+    return '<label class="fld '+(full?"full":"")+'">'+esc(label)+(hint?' <span class="hint">'+esc(hint)+'</span>':'')
+      + '<input name="'+name+'" value="'+esc(val==null?"":val)+'" '+(attrs||"")+'></label>';
+  }
+  function fldTa(name,label,val,hint){
+    return '<label class="fld full">'+esc(label)+(hint?' <span class="hint">'+esc(hint)+'</span>':'')
+      + '<textarea name="'+name+'">'+esc(val==null?"":val)+'</textarea></label>';
+  }
+  function fldSel(name,label,val,options,full){
+    return '<label class="fld '+(full?"full":"")+'">'+esc(label)+'<select name="'+name+'">'
+      + options.map(function(o){ return '<option value="'+esc(o[0])+'"'+(String(o[0])===String(val)?" selected":"")+'>'+esc(o[1])+'</option>'; }).join("")
+      + '</select></label>';
+  }
+
+  function openClientModal(id){
+    var c = id ? state.clients[id] : { name:"", contact:"", email:"", phone:"", trn:"", address:"" };
+    openModal({
+      title: id ? "Edit client" : "Add client", wide:true,
+      body:'<div class="fgrid">'
+        + fld("name","Client name", c.name, 'required placeholder="Registered / trading name"', "", true)
+        + fld("contact","Contact person", c.contact, "")
+        + fld("phone","Phone", c.phone, "")
+        + fld("email","Email", c.email, 'type="email"')
+        + fld("trn","Client TRN", (c.trn||c.gstin||""), 'placeholder="leave blank for “Unregistered”"')
+        + fldTa("address","Billing address", c.address)
+        + '</div>',
+      onSave:function(form){
+        var fd=new FormData(form);
+        var name=(fd.get("name")||"").trim();
+        if(!name){ toast("Client name is required"); return; }
+        var newId = id || ("c-"+uid());
+        store.set("clients", newId, {
+          id:newId, name:name,
+          contact:(fd.get("contact")||"").trim(), phone:(fd.get("phone")||"").trim(),
+          email:(fd.get("email")||"").trim(), trn:(fd.get("trn")||"").trim(),
+          address:(fd.get("address")||"").trim(),
+          createdAt: (c.createdAt || Date.now())
+        });
+        closeModal(); toast(id?"Client updated":"Client added");
+      }
+    });
+  }
+
+  function openAssignModal(id){
+    var a = id ? state.assignments[id] : {
+      clientId:Object.keys(state.clients)[0]||"", description:"", amount:"", frequency:"monthly",
+      startMonth: ym(todayISO()), endMonth:"", invoiceDay:1, taxRate:defVat(), active:true, notes:""
+    };
+    var clientOpts=Object.keys(state.clients)
+      .sort(function(x,y){ return (state.clients[x].name||"").toLowerCase()<(state.clients[y].name||"").toLowerCase()?-1:1; })
+      .map(function(k){ return [k, state.clients[k].name]; });
+    openModal({
+      title: id ? "Edit assignment" : "Add assignment", wide:true,
+      body:'<div class="fgrid">'
+        + fldSel("clientId","Client", a.clientId, clientOpts)
+        + fldSel("frequency","Billing cycle", a.frequency, [["monthly","Monthly"],["quarterly","Quarterly"],["annually","Annually"],["onetime","One-time"]])
+        + fld("description","Assignment / nature of work", a.description, 'required placeholder="e.g. Monthly accounting & VAT return filing"', "", true)
+        + fld("amount","Fee per invoice", a.amount, 'type="number" min="0" step="0.01" required')
+        + fld("taxRate","VAT rate %", a.taxRate, 'type="number" min="0" step="0.01"', "blank uses default")
+        + fld("invoiceDay","Invoice day of month", a.invoiceDay, 'type="number" min="1" max="31" required', "date printed on the invoice")
+        + fld("startMonth","First invoice month", a.startMonth, 'type="month" required')
+        + fld("endMonth","Last invoice month", a.endMonth, 'type="month"', "leave blank if ongoing")
+        + fldTa("notes","Notes", a.notes, "internal only — not printed")
+        + '<label class="fld checkline full"><input type="checkbox" name="active" '+(a.active?"checked":"")+'> Active (include in monthly invoice list)</label>'
+        + '</div>'
+        + '<p class="note">For quarterly / annual cycles, invoices fall on the first month and then every 3 / 12 months after it.</p>',
+      onSave:function(form){
+        var fd=new FormData(form);
+        var desc=(fd.get("description")||"").trim();
+        if(!fd.get("clientId")){ toast("Pick a client"); return; }
+        if(!desc){ toast("Describe the assignment"); return; }
+        if(!fd.get("startMonth")){ toast("Set the first invoice month"); return; }
+        var newId = id || ("a-"+uid());
+        store.set("assignments", newId, {
+          id:newId, clientId: fd.get("clientId"), description: desc,
+          amount: num(fd.get("amount")), frequency: fd.get("frequency"),
+          taxRate: fd.get("taxRate")==="" ? defVat() : num(fd.get("taxRate")),
+          invoiceDay: Math.min(Math.max(parseInt(fd.get("invoiceDay"),10)||1,1),31),
+          startMonth: fd.get("startMonth"), endMonth: fd.get("endMonth")||"",
+          notes: (fd.get("notes")||"").trim(), active: !!fd.get("active"),
+          createdAt: (a.createdAt || Date.now())
+        });
+        closeModal(); toast(id?"Assignment updated":"Assignment added");
+      }
+    });
+  }
+
+  /* ---- Line-item editor ---- */
+  function lineRowHTML(li,i){
+    return '<div class="lirow" data-li>'
+      + '<input name="desc" placeholder="Description" value="'+esc(li.description||"")+'">'
+      + '<input name="qty" type="number" step="0.01" placeholder="Qty" value="'+esc(li.qty==null?"":li.qty)+'">'
+      + '<input name="rate" type="number" step="0.01" placeholder="Rate" value="'+esc(li.rate==null?"":li.rate)+'">'
+      + '<input name="vat" type="number" step="0.01" placeholder="VAT%" value="'+esc(li.vatRate==null?"":li.vatRate)+'">'
+      + '<button type="button" class="icon-btn" data-rm="'+i+'" aria-label="Remove line">✕</button>'
+      + '</div>';
+  }
+  function mountLineEditor(startLines){
+    return function(formEl){
+      var L = startLines.length ? startLines.map(clone) : [{description:"",qty:1,rate:"",vatRate:defVat()}];
+      var box = formEl.querySelector("#lines");
+      var prev = formEl.querySelector("#livetot");
+      function syncFromDOM(){
+        var rows=box.querySelectorAll("[data-li]");
+        L = Array.prototype.map.call(rows, function(r){
+          return {
+            description: r.querySelector('[name=desc]').value,
+            qty: r.querySelector('[name=qty]').value,
+            rate: r.querySelector('[name=rate]').value,
+            vatRate: r.querySelector('[name=vat]').value
+          };
+        });
+      }
+      function paint(){
+        var advEl=formEl.querySelector('[name=advancePaid]');
+        var tmp={ lineItems:L, advancePaid: advEl?advEl.value:0, taxRate:defVat() };
+        var t=invoiceTotals(tmp);
+        prev.innerHTML='Taxable <b>'+esc(money(t.taxable))+'</b> &nbsp;·&nbsp; VAT <b>'+esc(money(t.vat))
+          +'</b> &nbsp;·&nbsp; Total <b>'+esc(money(t.grand))+'</b> &nbsp;·&nbsp; Balance due <b>'+esc(money(t.balance))+'</b>';
+      }
+      function draw(){ box.innerHTML='<div class="lihead"><span>Description</span><span>Qty</span><span>Rate</span><span>VAT%</span><span></span></div>'
+        + L.map(lineRowHTML).join(""); paint(); }
+      box.addEventListener("input", function(){ syncFromDOM(); paint(); });
+      box.addEventListener("click", function(e){
+        var rm=e.target.closest("[data-rm]");
+        if(rm){ e.preventDefault(); syncFromDOM(); L.splice(parseInt(rm.dataset.rm,10),1);
+          if(!L.length) L.push({description:"",qty:1,rate:"",vatRate:defVat()}); draw(); }
+      });
+      formEl.querySelector("#addline").addEventListener("click", function(e){
+        e.preventDefault(); syncFromDOM(); L.push({description:"",qty:1,rate:"",vatRate:defVat()}); draw();
+      });
+      var adv=formEl.querySelector('[name=advancePaid]'); if(adv) adv.addEventListener("input", paint);
+      formEl._collectLines = function(){
+        syncFromDOM();
+        return L.map(function(li){
+          return { description:(li.description||"").trim(),
+            qty: li.qty===""||li.qty==null ? "" : num(li.qty),
+            rate: num(li.rate),
+            vatRate: li.vatRate===""||li.vatRate==null ? defVat() : num(li.vatRate) };
+        }).filter(function(li){ return li.description || li.rate; });
+      };
+      draw();
+    };
+  }
+
+  function invoiceFormBody(inv, clientSelect){
+    return (clientSelect||"")
+      + '<div class="fgrid">'
+      +   fld("invoiceNumber","Invoice number", inv.invoiceNumber, 'placeholder="'+esc(suggestInvoiceNo())+'"')
+      +   fldSel("status","Status", inv.status, [["pending","Pending"],["raised","Raised"],["received","Received"]])
+      +   fld("invoiceDate","Invoice date", inv.invoiceDate, 'type="date"')
+      +   fld("dueDate","Due date", inv.dueDate||inv.invoiceDate, 'type="date"')
+      +   fld("terms","Terms", (inv.terms!=null?inv.terms:state.settings.terms), "")
+      +   fld("advancePaid","Advance paid", (inv.advancePaid||0), 'type="number" step="0.01"')
+      + '</div>'
+      + '<div style="font-size:12px;font-weight:700;color:var(--ink-mute)">Line items</div>'
+      + '<div class="liwrap"><div id="lines" class="scroll"></div>'
+      +   '<button type="button" id="addline" class="btn sm" style="margin-top:2px">+ Add line</button></div>'
+      + '<p class="note" id="livetot"></p>'
+      + '<div class="fgrid">'
+      +   fld("raisedOn","Raised on", inv.raisedOn, 'type="date"')
+      +   fld("receivedOn","Received on", inv.receivedOn, 'type="date"')
+      +   fld("receivedAmount","Amount received", inv.receivedAmount, 'type="number" step="0.01"', "e.g. after WHT")
+      + '</div>'
+      + fldTa("notes","Notes / remarks", inv.notes, "printed under the invoice");
+  }
+  function readInvoiceForm(fd, base){
+    var next=clone(base);
+    next.invoiceNumber=(fd.get("invoiceNumber")||"").trim();
+    next.invoiceDate=fd.get("invoiceDate")||next.invoiceDate;
+    next.dueDate=fd.get("dueDate")||next.invoiceDate;
+    next.terms=fd.get("terms")!=null?fd.get("terms"):(state.settings.terms||"");
+    next.advancePaid=num(fd.get("advancePaid"));
+    next.status=fd.get("status")||"pending";
+    next.raisedOn=fd.get("raisedOn")||"";
+    next.receivedOn=fd.get("receivedOn")||"";
+    next.receivedAmount=fd.get("receivedAmount")===""?"":num(fd.get("receivedAmount"));
+    next.notes=(fd.get("notes")||"").trim();
+    if((next.status==="raised"||next.status==="received") && !next.invoiceNumber) next.invoiceNumber=suggestInvoiceNo();
+    if((next.status==="raised"||next.status==="received") && !next.raisedOn) next.raisedOn=todayISO();
+    if(next.status==="received" && !next.receivedOn) next.receivedOn=todayISO();
+    return next;
+  }
+  function finaliseInvoice(next){
+    if(!next.lineItems || !next.lineItems.length){ return null; }
+    var t=invoiceTotals(next);
+    next.amount=t.taxable;
+    next.taxRate = next.lineItems[0] ? num(next.lineItems[0].vatRate) : defVat();
+    next.description = (next.lineItems[0] && next.lineItems[0].description) || "";
+    if(next.status==="received" && (next.receivedAmount===""||next.receivedAmount==null)) next.receivedAmount = t.balance || t.grand;
+    return next;
+  }
+
+  function openInvoiceModal(id){
+    var inv=state.invoices[id];
+    if(!inv) return;
+    var startLines = getLines(inv).map(function(l){ return {description:l.description, qty:l.qty===""?"":l.qty, rate:l.rate, vatRate:l.vatRate}; });
+    openModal({
+      title:"Invoice — "+esc(clientName(inv.clientId)), wide:true,
+      body: invoiceFormBody(inv),
+      onMount: mountLineEditor(startLines),
+      onSave:function(form){
+        var next=readInvoiceForm(new FormData(form), inv);
+        next.lineItems=form._collectLines();
+        next=finaliseInvoice(next);
+        if(!next){ toast("Add at least one line item"); return; }
+        store.set("invoices", next.id, next);
+        closeModal(); toast("Invoice updated");
+      }
+    });
+  }
+
+  function openNewInvoiceModal(){
+    var cids=Object.keys(state.clients);
+    if(!cids.length){ toast("Add a client first"); return; }
+    var sel=state.selMonth;
+    var blank={ id:"m-"+uid(), assignmentId:"", clientId:cids[0], periodKey:sel,
+      lineItems:[], description:"", amount:"", taxRate:defVat(), advancePaid:0,
+      terms:(state.settings.terms||""), invoiceDate:invoiceDateFor(sel,1), dueDate:invoiceDateFor(sel,1),
+      invoiceNumber:"", status:"pending", raisedOn:"", receivedOn:"", receivedAmount:"", notes:"", createdAt:Date.now() };
+    var clientOpts=cids.sort(function(x,y){ return (state.clients[x].name||"").toLowerCase()<(state.clients[y].name||"").toLowerCase()?-1:1; })
+      .map(function(k){ return [k, state.clients[k].name]; });
+    openModal({
+      title:"New invoice", wide:true,
+      body: fldSel("clientId","Client", blank.clientId, clientOpts, true)
+        + fld("periodKey","Applies to month", sel, 'type="month" required')
+        + invoiceFormBody(blank, ""),
+      onMount: mountLineEditor([{description:"",qty:1,rate:"",vatRate:defVat()}]),
+      onSave:function(form){
+        var fd=new FormData(form);
+        if(!fd.get("clientId")){ toast("Pick a client"); return; }
+        var next=readInvoiceForm(fd, blank);
+        next.clientId=fd.get("clientId");
+        next.periodKey=fd.get("periodKey")||sel;
+        if(!fd.get("invoiceDate")) next.invoiceDate=invoiceDateFor(next.periodKey,1);
+        next.lineItems=form._collectLines();
+        next=finaliseInvoice(next);
+        if(!next){ toast("Add at least one line item with a description or amount"); return; }
+        store.set("invoices", next.id, next);
+        closeModal(); toast("Invoice added");
+      }
+    });
+  }
+
+  /* ============ Print — fixed Tatva tax-invoice format ============ */
+  function invoiceBlockHTML(inv){
+    var s=state.settings, c=state.clients[inv.clientId]||{}, t=invoiceTotals(inv), lines=getLines(inv);
+    var C=cur();
+    var coMeta=[s.address, (s.phone?("Ph: "+s.phone):""), s.email, "TRN- "+(s.trn?s.trn:"Unregistered")].filter(Boolean).map(esc).join("\n");
+    var billAddr=[c.address, c.email, c.phone].filter(Boolean).map(esc).join("\n");
+    var billTrn="TRN- "+esc(clientTRN(c)||"Unregistered");
+    var rowsHTML=lines.map(function(l,i){
+      return '<tr><td>'+(i+1)+'.</td><td>'+esc(l.description||"")+'</td>'
+        + '<td>'+(l.qty===""||l.qty==null?"":esc(l.qty))+'</td>'
+        + '<td>'+(l.rate?esc(amt(l.rate)):"")+'</td>'
+        + '<td>'+esc(amt(l.taxable))+'</td>'
+        + '<td>'+esc(amt(l.vat))+'</td>'
+        + '<td>'+esc(amt(l.amount))+'</td></tr>';
+    }).join("");
+    var metaRows=''
+      + '<tr><td>Invoice No. :</td><td>'+esc(inv.invoiceNumber||"—")+'</td></tr>'
+      + '<tr><td>Invoice Date :</td><td>'+esc(fmtDate(inv.invoiceDate))+'</td></tr>'
+      + '<tr><td>Terms :</td><td>'+esc(inv.terms!=null?inv.terms:(s.terms||""))+'</td></tr>'
+      + '<tr><td>Due Date :</td><td>'+esc(fmtDate(inv.dueDate||inv.invoiceDate))+'</td></tr>';
+    var advRow = t.advance ? '<div class="r"><span>Advances paid</span><span>'+esc(amt(t.advance))+'</span></div>' : '';
+    var vatRow = t.vat ? '<div class="r"><span>VAT</span><span>'+esc(amt(t.vat))+'</span></div>' : '';
+    return '<div class="pi-page">'
+      + '<div class="pi-h"><div class="co">'
+      +   (s.logo?'<img class="pi-logo" src="'+esc(s.logo)+'" alt="">':'')
+      +   '<b>'+esc(s.businessName||"Your Company Name")+'</b>'
+      +   (s.businessTagline?'<div>'+esc(s.businessTagline)+'</div>':'')
+      +   '<div>'+coMeta+'</div></div>'
+      +   '<div class="ti"><div class="lbl">TAX INVOICE</div></div></div>'
+      + '<div class="pi-bd"><div class="k">Balance Due</div><div class="v">'+esc(C)+' '+esc(amt(t.balance))+'</div></div>'
+      + '<hr class="pi-rule">'
+      + '<div class="pi-mid"><div class="bill"><div class="t">Bill To</div>'
+      +   '<div class="nm">'+esc(c.name||"—")+'</div>'
+      +   (billAddr?'<div class="ad">'+billAddr+'</div>':'')
+      +   '<div class="ad">'+billTrn+'</div></div>'
+      +   '<div class="meta"><table>'+metaRows+'</table></div></div>'
+      + '<table class="pi-items"><thead><tr>'
+      +   '<th>#</th><th>Description</th><th>Qty/hrs</th><th>Rate</th><th>Taxable Amount ('+esc(C)+')</th><th>VAT ('+esc(C)+')</th><th>Amount ('+esc(C)+')</th>'
+      +   '</tr></thead><tbody>'+rowsHTML+'</tbody></table>'
+      + '<div class="pi-tot">'
+      +   '<div class="r sub"><span>Sub Total</span><span>'+esc(amt(t.taxable))+'</span></div>'
+      +   vatRow
+      +   '<div class="r"><span>Total</span><span>'+esc(amt(t.grand))+'</span></div>'
+      +   advRow
+      +   '<div class="r bal"><span>Balance Due</span><span>'+esc(C)+' '+esc(amt(t.balance))+'</span></div>'
+      + '</div>'
+      + '<div class="pi-words">Amounts in words: '+esc(amountWords(t.grand))+'</div>'
+      + (s.bankDetails?'<div class="pi-bank"><b>BANK DETAILS:</b>'+esc(s.bankDetails)+'</div>':'')
+      + (s.termsConditions?'<div class="pi-tc"><b>Terms &amp; Conditions:</b>'+esc(s.termsConditions)+'</div>':'')
+      + (inv.notes?'<div class="pi-tc">'+esc(inv.notes)+'</div>':'')
+      + (s.footerNote?'<div class="pi-foot">'+esc(s.footerNote)+'</div>':'')
+      + '</div>';
+  }
+  function printInvoices(ids){
+    var invs=ids.map(function(id){ return state.invoices[id]; }).filter(Boolean);
+    if(!invs.length){ toast("Nothing to print"); return; }
+    document.getElementById("print-area").innerHTML = invs.map(invoiceBlockHTML).join("");
+    document.body.classList.add("printing");
+    try{ window.print(); }
+    catch(e){ toast("Printing isn’t available here — open the app in a browser tab to print or save as PDF"); }
+    setTimeout(function(){ document.body.classList.remove("printing"); }, 600);
+  }
+  window.addEventListener("afterprint", function(){ document.body.classList.remove("printing"); });
+
+  /* ============ CSV / backup export ============ */
+  function csvCell(v){ if(v==null) v=""; v=String(v); return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+  function toCSV(rows){ return "﻿" + rows.map(function(r){ return r.map(csvCell).join(","); }).join("\r\n"); }
+  function saveFile(filename, text, mime){
+    var p = (window.claude && window.claude.use) ? window.claude.use("downloads") : Promise.resolve(null);
+    Promise.resolve(p).then(function(dl){
+      if(dl && dl.save){
+        return dl.save({ filename:filename, data:text })
+          .then(function(){ toast("Saved "+filename); })
+          .catch(function(err){ if(err && err.code==="declined") return; blobSave(filename, text, mime); });
+      }
+      blobSave(filename, text, mime);
+    }).catch(function(){ blobSave(filename, text, mime); });
+  }
+  function blobSave(fname, text, mime){
+    try{
+      var a=document.createElement("a");
+      a.href=URL.createObjectURL(new Blob([text],{type:mime||"text/plain"}));
+      a.download=fname; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+      toast("Downloaded "+fname);
+    }catch(e){ toast("Could not create the file here — open the app in a browser tab"); }
+  }
+  function invoicesToRows(invs){
+    var head=["Month","Client","Description","Invoice no","Invoice date","Due date","Taxable","VAT","Total","Advance","Balance","Status","Raised on","Received on","Amount received","Outstanding","Notes"];
+    var body=invs.slice().sort(function(a,b){ return (a.periodKey+a.clientId) < (b.periodKey+b.clientId) ? -1 : 1; })
+      .map(function(i){
+        var t=invoiceTotals(i);
+        return [ i.periodKey, clientName(i.clientId), i.description||"", i.invoiceNumber||"",
+          i.invoiceDate||"", i.dueDate||i.invoiceDate||"", t.taxable, t.vat, t.grand, t.advance, t.balance,
+          i.status, i.raisedOn||"", i.receivedOn||"",
+          (i.receivedAmount===""||i.receivedAmount==null)?"":num(i.receivedAmount),
+          r2(invBilled(i)-invCollected(i)), (i.notes||"").replace(/\s+/g," ") ];
+      });
+    var tT=0,tX=0,tC=0;
+    invs.forEach(function(i){ var t=invoiceTotals(i); tT+=t.taxable; tX+=t.grand; tC+=invCollected(i); });
+    body.push([]);
+    body.push(["","","","","","TOTALS", r2(tT), "", r2(tX), "", "", "", "", "", r2(tC), r2(tX-tC), ""]);
+    return [head].concat(body);
+  }
+  function exportInvoicesCSV(invs, fname){
+    if(!invs.length){ toast("Nothing to export"); return; }
+    saveFile(fname, toCSV(invoicesToRows(invs)), "text/csv");
+  }
+  function exportMonthlyPivotCSV(fy){
+    var ms=fyMonths(fy);
+    var rows=[["Monthly pivot","Year "+fyPretty(fy)],[],["Month","Invoices","Billed","Collected","Outstanding"]];
+    var tI=0,tB=0,tC=0;
+    ms.forEach(function(m){
+      var invs=invList().filter(function(i){ return i.periodKey===m; });
+      var cnt=invs.length, b=0, c=0;
+      invs.forEach(function(i){ b+=invBilled(i); c+=invCollected(i); });
+      tI+=cnt; tB+=b; tC+=c;
+      rows.push([monthShort(m), cnt, r2(b), r2(c), r2(b-c)]);
+    });
+    rows.push(["Total", tI, r2(tB), r2(tC), r2(tB-tC)]);
+    saveFile("billing-pivot-monthly-"+fy+".csv", toCSV(rows), "text/csv");
+  }
+  function exportClientPivotCSV(fy){
+    var ms=fyMonths(fy), inSet={}; ms.forEach(function(m){ inSet[m]=1; });
+    var agg={};
+    invList().forEach(function(i){ if(!inSet[i.periodKey]) return;
+      var a=agg[i.clientId||"?"]||(agg[i.clientId||"?"]={cnt:0,b:0,c:0});
+      a.cnt++; a.b+=invBilled(i); a.c+=invCollected(i);
+    });
+    var rows=[["By client","Year "+fyPretty(fy)],[],["Client","Invoices","Billed","Collected","Outstanding"]];
+    var tI=0,tB=0,tC=0;
+    Object.keys(agg).sort(function(x,y){ return (agg[y].b-agg[y].c)-(agg[x].b-agg[x].c); }).forEach(function(id){
+      var a=agg[id]; tI+=a.cnt; tB+=a.b; tC+=a.c;
+      rows.push([clientName(id), a.cnt, r2(a.b), r2(a.c), r2(a.b-a.c)]);
+    });
+    rows.push(["Total", tI, r2(tB), r2(tC), r2(tB-tC)]);
+    saveFile("billing-pivot-client-"+fy+".csv", toCSV(rows), "text/csv");
+  }
+  function exportBackup(){
+    var payload={ _app:"Billing Book", _exportedAt:new Date().toISOString(),
+      clients:state.clients, assignments:state.assignments, invoices:state.invoices, settings:state.settings };
+    saveFile("billing-book-backup-"+todayISO()+".json", JSON.stringify(payload,null,2), "application/json");
+  }
+
+  /* ============ Go ============ */
+  try{ var th=localStorage.getItem("bb-theme"); if(th==="dark"||th==="light") document.documentElement.setAttribute("data-theme", th); }catch(e){}
+  store.init();
+  scheduleRender();
+})();
+</script>

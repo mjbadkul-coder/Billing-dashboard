@@ -1,0 +1,13 @@
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.vscode/
+.idea/
+
+# Local backups exported from the app
+*backup*.json
+billing-*.csv
+billing-book-backup-*.json
