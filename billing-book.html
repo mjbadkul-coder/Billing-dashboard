@@ -478,7 +478,7 @@
         scheduleRender(); return Promise.resolve();
       }
       state[col] = Object.assign({}, state[col]); state[col][id]=obj;
-      scheduleRender();
+      scheduleRender(); master.schedule();
       if(self.mode==="db"){
         return self.db.doc(col+"/"+id).set(deep(obj)).catch(function(){
           return self.db.doc(col+"/"+id).set(deep(obj)).catch(function(){ toast("Save failed — check your connection and try again."); });
@@ -488,7 +488,7 @@
     del:function(col, id){
       var self=this;
       state[col] = Object.assign({}, state[col]); delete state[col][id];
-      scheduleRender();
+      scheduleRender(); master.schedule();
       if(self.mode==="db"){ return self.db.doc(col+"/"+id).delete().catch(function(){}); }
       self.saveLocal(); return Promise.resolve();
     }
@@ -1018,7 +1018,12 @@
       + '<button class="btn" data-act="expAll">Export all invoices (Excel)</button>'
       + '<button class="btn" data-act="exportData">Download full backup (JSON)</button>'
       + '<label class="btn" style="cursor:pointer">Restore from backup<input type="file" id="importFile" accept="application/json,.json" hidden></label>'
-      + '</div></div></div>';
+      + '</div>'
+      + '<div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px">'
+      + '<div style="font-weight:700;font-size:13px;margin-bottom:4px">Live master billing file</div>'
+      + masterStatusHTML()
+      + '</div>'
+      + '</div></div>';
   }
 
   function wireSettings(){
@@ -1132,6 +1137,10 @@
       try{ localStorage.setItem("bb-theme", next); }catch(e){}
     },
     settab:function(el){ settingsTab=el.dataset.tab; render(); window.scrollTo(0,0); },
+    masterLink:function(){ master.link(); },
+    masterReconnect:function(){ master.reconnect(); },
+    masterSync:function(){ master.syncNow(); },
+    masterUnlink:function(){ master.unlink(); },
     genAll:function(){
       var rows=dashboardRows(state.selMonth).filter(function(r){ return !r.invoice && r.assignment; });
       if(!rows.length) return;
@@ -1631,9 +1640,149 @@
     saveFile("billing-book-backup-"+todayISO()+".json", JSON.stringify(payload,null,2), "application/json");
   }
 
+  /* ============ Live "master billing file" (File System Access API) ============ */
+  function idbOpen(){
+    return new Promise(function(res,rej){
+      var r=indexedDB.open("billing-book-fs",1);
+      r.onupgradeneeded=function(){ r.result.createObjectStore("kv"); };
+      r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); };
+    });
+  }
+  function idbGet(k){ return idbOpen().then(function(db){ return new Promise(function(res,rej){
+    var q=db.transaction("kv","readonly").objectStore("kv").get(k); q.onsuccess=function(){ res(q.result); }; q.onerror=function(){ rej(q.error); }; }); }); }
+  function idbSet(k,v){ return idbOpen().then(function(db){ return new Promise(function(res,rej){
+    var q=db.transaction("kv","readwrite").objectStore("kv").put(v,k); q.onsuccess=function(){ res(); }; q.onerror=function(){ rej(q.error); }; }); }); }
+  function idbDel(k){ return idbOpen().then(function(db){ return new Promise(function(res){
+    db.transaction("kv","readwrite").objectStore("kv").delete(k); res(); }); }); }
+
+  function timeAgo(ts){
+    var s=Math.round((Date.now()-ts)/1000);
+    if(s<10) return "just now";
+    if(s<60) return s+" seconds ago";
+    if(s<3600) return Math.round(s/60)+" min ago";
+    if(s<86400) return Math.round(s/3600)+" h ago";
+    return Math.round(s/86400)+" d ago";
+  }
+
+  function masterCSV(){
+    var rows=[];
+    rows.push(["MASTER BILLING FILE", "generated "+new Date().toISOString()]);
+    rows.push([]);
+    rows.push(["=== INVOICES ==="]);
+    rows=rows.concat(invoicesToRows(invList()));
+    rows.push([]); rows.push(["=== LINE ITEMS ==="]);
+    rows.push(["Invoice no","Client","Line #","Description","Qty/hrs","Rate","VAT %","Taxable","VAT","Amount"]);
+    invList().slice().sort(function(a,b){ return (a.periodKey+a.clientId)<(b.periodKey+b.clientId)?-1:1; }).forEach(function(i){
+      getLines(i).forEach(function(l,ix){
+        rows.push([ i.invoiceNumber||"", clientName(i.clientId), ix+1, l.description||"",
+          (l.qty===""||l.qty==null)?"":l.qty, l.rate, l.vatRate, l.taxable, l.vat, l.amount ]);
+      });
+    });
+    rows.push([]); rows.push(["=== CLIENTS ==="]);
+    rows.push(["Name","Contact","Phone","Email","TRN","Address"]);
+    Object.keys(state.clients).forEach(function(k){ var c=state.clients[k];
+      rows.push([ c.name||"", c.contact||"", c.phone||"", c.email||"", clientTRN(c), (c.address||"").replace(/\s+/g," ") ]); });
+    rows.push([]); rows.push(["=== ASSIGNMENTS ==="]);
+    rows.push(["Client","Description","Cycle","Fee","VAT %","Invoice day","First month","Last month","Active"]);
+    Object.keys(state.assignments).forEach(function(k){ var a=state.assignments[k];
+      rows.push([ clientName(a.clientId), a.description||"", FREQ[a.frequency]||a.frequency, num(a.amount), num(a.taxRate),
+        a.invoiceDay, a.startMonth||"", a.endMonth||"", a.active?"Yes":"No" ]); });
+    return toCSV(rows);
+  }
+
+  var master = {
+    handle:null, linked:false, needsReconnect:false, lastSync:0, timer:null, writing:false,
+    supported: (function(){ try{ return typeof window!=="undefined" && typeof window.showSaveFilePicker==="function"; }catch(e){ return false; } })(),
+    init:function(){
+      var self=this;
+      if(!self.supported) return;
+      idbGet("masterHandle").then(function(h){
+        if(!h || !h.queryPermission) return;
+        self.handle=h;
+        return h.queryPermission({mode:"readwrite"}).then(function(p){
+          if(p==="granted"){ self.linked=true; }
+          else { self.needsReconnect=true; }
+          scheduleRender();
+        });
+      }).catch(function(){});
+    },
+    link:function(){
+      var self=this;
+      if(!self.supported){ toast("Open the app as a file in Edge or Chrome to use this"); return; }
+      window.showSaveFilePicker({
+        suggestedName:"Master Billing File.csv",
+        types:[{ description:"CSV (Excel)", accept:{ "text/csv":[".csv"] } }]
+      }).then(function(h){
+        self.handle=h; self.linked=true; self.needsReconnect=false;
+        return idbSet("masterHandle", h).then(function(){ return self._write(); });
+      }).then(function(){ toast("Master file linked — it updates automatically from now on"); scheduleRender(); })
+      .catch(function(e){ if(e && e.name==="AbortError") return; console.warn(e); toast("Could not link that file"); });
+    },
+    reconnect:function(){
+      var self=this;
+      if(!self.handle){ return self.link(); }
+      self.handle.requestPermission({mode:"readwrite"}).then(function(p){
+        if(p==="granted"){ self.linked=true; self.needsReconnect=false; toast("Reconnected"); return self._write(); }
+        toast("Permission was not granted");
+      }).then(function(){ scheduleRender(); }).catch(function(e){ console.warn(e); });
+    },
+    unlink:function(){
+      this.handle=null; this.linked=false; this.needsReconnect=false;
+      idbDel("masterHandle").catch(function(){});
+      toast("Master file unlinked"); scheduleRender();
+    },
+    syncNow:function(){
+      var self=this;
+      if(!self.linked){ return; }
+      self._write().then(function(ok){ if(ok) toast("Master file synced"); });
+    },
+    schedule:function(){
+      var self=this;
+      if(!self.linked || !self.handle) return;
+      clearTimeout(self.timer);
+      self.timer=setTimeout(function(){ self._write(); }, 1500);
+    },
+    _write:function(){
+      var self=this;
+      if(!self.handle || self.writing) return Promise.resolve(false);
+      self.writing=true;
+      return self.handle.createWritable().then(function(w){
+        return w.write(masterCSV()).then(function(){ return w.close(); });
+      }).then(function(){
+        self.writing=false; self.lastSync=Date.now(); scheduleRender(); return true;
+      }).catch(function(e){
+        self.writing=false; console.warn("master write failed", e);
+        self.linked=false; self.needsReconnect=true;
+        toast("Couldn’t write the master file — click Reconnect");
+        scheduleRender(); return false;
+      });
+    }
+  };
+  function masterStatusHTML(){
+    if(!master.supported){
+      return '<p class="note">This works only when you open <b>billing-book.html</b> directly in <b>Microsoft Edge</b> or <b>Chrome</b> (not inside the Claude page, and not in some other browsers).</p>';
+    }
+    if(master.linked){
+      return '<p class="note">Linked. The file is rewritten a moment after any change — OneDrive then uploads it to SharePoint.'
+        + (master.lastSync ? ' Last written '+esc(timeAgo(master.lastSync))+'.' : '') + '</p>'
+        + '<div class="rowbtns" style="justify-content:flex-start">'
+        + '<button class="btn sm" data-act="masterSync">Sync now</button>'
+        + '<button class="btn sm danger" data-act="masterUnlink">Unlink</button></div>';
+    }
+    if(master.needsReconnect){
+      return '<p class="note">A master file is remembered, but this browser session needs you to allow writing to it again.</p>'
+        + '<div class="rowbtns" style="justify-content:flex-start">'
+        + '<button class="btn sm primary" data-act="masterReconnect">Reconnect</button>'
+        + '<button class="btn sm danger" data-act="masterUnlink">Forget it</button></div>';
+    }
+    return '<p class="note">Pick (or create) a CSV inside your OneDrive-synced SharePoint folder. The app keeps it up to date automatically; OneDrive syncs it to SharePoint.</p>'
+      + '<button class="btn sm primary" data-act="masterLink">Link master file</button>';
+  }
+
   /* ============ Go ============ */
   try{ var th=localStorage.getItem("bb-theme"); if(th==="dark"||th==="light") document.documentElement.setAttribute("data-theme", th); }catch(e){}
   store.init();
+  try{ master.init(); }catch(e){ console.warn(e); }
   scheduleRender();
 })();
 </script>
