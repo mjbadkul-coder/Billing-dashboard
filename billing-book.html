@@ -329,11 +329,12 @@
   "use strict";
 
   var LS_KEY = "billing-book-v1";
+  var APP_TITLE = document.title || "Billing Book";
   var FREQ = { monthly:"Monthly", quarterly:"Quarterly", annually:"Annually", onetime:"One-time" };
   var FREQ_PER_YEAR = { monthly:12, quarterly:4, annually:1, onetime:0 };
   var DEFAULT_SETTINGS = {
     businessName:"", businessTagline:"", address:"", phone:"", email:"", trn:"", logo:"",
-    bankDetails:"", invoicePrefix:"", currency:"AED", defaultTaxRate:5,
+    bankDetails:"", invoicePrefix:"", currency:"AED", defaultTaxRate:5, nextInvoiceSerial:0,
     terms:"Due on receipt",
     termsConditions:"*Clients without annual contract are due on the receipt.\n*Any discrepancies must be reported within 7 days of receipt of this invoice.",
     footerNote:"This is a computer-generated document. Authorised signature required on printed copies."
@@ -560,29 +561,49 @@
     if(i.status!=="received") return 0;
     return (i.receivedAmount!=="" && i.receivedAmount!=null) ? num(i.receivedAmount) : invGrand(i);
   }
-  function suggestInvoiceNo(){
-    var p = state.settings.invoicePrefix || "";
-    var d = new Date(), yyyy=d.getFullYear(), mm=pad(d.getMonth()+1);
+  /* Invoice numbering: a single persistent counter in settings (nextInvoiceSerial),
+     bumped exactly once per invoice the instant it's created — never re-derived from
+     a live scan, so two invoices can never end up sharing the same number even if
+     several are generated back to back before any is "Raised". The year/month
+     segment reflects the INVOICE's own date, not today's date, so numbers don't all
+     collapse onto the same month when several periods are generated on one day. */
+  function nextSerial(){
+    var n = num(state.settings.nextInvoiceSerial);
+    if(n) return n;
     var max=0;
     invList().forEach(function(inv){
       var no=inv.invoiceNumber; if(!no) return;
-      if(p && String(no).indexOf(p)!==0) return;
       var m=String(no).match(/(\d+)\s*$/); if(m) max=Math.max(max, parseInt(m[1],10));
     });
-    var serial=String(max+1);
+    return max+1;
+  }
+  function previewNextInvoiceNo(){
+    var p = state.settings.invoicePrefix || "";
+    var d = new Date(), yyyy=d.getFullYear(), mm=pad(d.getMonth()+1);
+    var serial = nextSerial();
+    return p ? (p+"/"+yyyy+"/"+mm+"/"+serial) : (yyyy+"/"+mm+"/"+serial);
+  }
+  function consumeInvoiceNumber(dateIso){
+    var p = state.settings.invoicePrefix || "";
+    var parts = dateIso ? dateIso.split("-").map(Number) : null;
+    var yyyy = parts ? parts[0] : new Date().getFullYear();
+    var mm = parts ? pad(parts[1]) : pad(new Date().getMonth()+1);
+    var serial = nextSerial();
+    store.set("settings", null, { nextInvoiceSerial: serial+1 });
     return p ? (p+"/"+yyyy+"/"+mm+"/"+serial) : (yyyy+"/"+mm+"/"+serial);
   }
 
   function makeInvoiceFromAssignment(a, sel){
     var vr = num(a.taxRate!=null ? a.taxRate : defVat());
+    var invDate = invoiceDateFor(sel, a.invoiceDay);
     return {
       id: invId(a.id, sel), assignmentId:a.id, clientId:a.clientId, periodKey:sel,
       lineItems:[{ description:a.description||"", qty:1, rate:num(a.amount), vatRate:vr }],
       description:a.description||"", amount:num(a.amount), taxRate:vr,
       advancePaid:0, terms:(state.settings.terms||""),
-      invoiceDate: invoiceDateFor(sel, a.invoiceDay),
-      dueDate: invoiceDateFor(sel, a.invoiceDay),
-      invoiceNumber:"", status:"pending", raisedOn:"", receivedOn:"", receivedAmount:"",
+      invoiceDate: invDate,
+      dueDate: invDate,
+      invoiceNumber: consumeInvoiceNumber(invDate), status:"pending", raisedOn:"", receivedOn:"", receivedAmount:"",
       notes:"", createdAt:Date.now()
     };
   }
@@ -1181,8 +1202,19 @@
     },
     delAssign:function(el){
       var id=el.dataset.id, a=state.assignments[id];
-      confirmDialog({ title:"Delete assignment?", body:"Delete <b>"+esc(a.description||"this assignment")+"</b>? Invoices already generated from it stay in the ledger.", danger:true, okLabel:"Delete",
-        onOk:function(){ store.del("assignments", id); toast("Assignment deleted"); } });
+      var relatedIds=Object.keys(state.invoices).filter(function(k){ return state.invoices[k].assignmentId===id; });
+      var n=relatedIds.length;
+      confirmDialog({
+        title:"Delete assignment?",
+        body:"Delete <b>"+esc(a.description||"this assignment")+"</b>?"
+          + (n ? " It has <b>"+n+"</b> invoice"+(n===1?"":"s")+" generated from it — "+(n===1?"that invoice":"those invoices")+" will be deleted too." : ""),
+        danger:true, okLabel:"Delete",
+        onOk:function(){
+          relatedIds.forEach(function(iid){ store.del("invoices", iid); });
+          store.del("assignments", id);
+          toast("Assignment deleted"+(n?" with "+n+" invoice"+(n===1?"":"s"):""));
+        }
+      });
     },
     exportData:function(){ exportBackup(); },
     expAll:function(){ exportInvoicesCSV(invList(), "billing-book-all-invoices.csv"); },
@@ -1208,7 +1240,7 @@
     inv.status=to;
     if(to==="raised" || to==="received"){
       if(!inv.raisedOn) inv.raisedOn=todayISO();
-      if(!inv.invoiceNumber) inv.invoiceNumber=suggestInvoiceNo();
+      if(!inv.invoiceNumber) inv.invoiceNumber=consumeInvoiceNumber(inv.invoiceDate);
     }
     if(to==="received"){
       if(!inv.receivedOn) inv.receivedOn=todayISO();
@@ -1400,7 +1432,7 @@
   function invoiceFormBody(inv, clientSelect){
     return (clientSelect||"")
       + '<div class="fgrid">'
-      +   fld("invoiceNumber","Invoice number", inv.invoiceNumber, 'placeholder="'+esc(suggestInvoiceNo())+'"')
+      +   fld("invoiceNumber","Invoice number", inv.invoiceNumber, 'placeholder="'+esc(previewNextInvoiceNo())+'"')
       +   fldSel("status","Status", inv.status, [["pending","Pending"],["raised","Raised"],["received","Received"]])
       +   fld("invoiceDate","Invoice date", inv.invoiceDate, 'type="date"')
       +   fld("dueDate","Due date", inv.dueDate||inv.invoiceDate, 'type="date"')
@@ -1430,7 +1462,7 @@
     next.receivedOn=fd.get("receivedOn")||"";
     next.receivedAmount=fd.get("receivedAmount")===""?"":num(fd.get("receivedAmount"));
     next.notes=(fd.get("notes")||"").trim();
-    if((next.status==="raised"||next.status==="received") && !next.invoiceNumber) next.invoiceNumber=suggestInvoiceNo();
+    if(!next.invoiceNumber) next.invoiceNumber=consumeInvoiceNumber(next.invoiceDate);
     if((next.status==="raised"||next.status==="received") && !next.raisedOn) next.raisedOn=todayISO();
     if(next.status==="received" && !next.receivedOn) next.receivedOn=todayISO();
     return next;
@@ -1549,16 +1581,34 @@
       + (s.footerNote?'<div class="pi-foot">'+esc(s.footerNote)+'</div>':'')
       + '</div>';
   }
+  function printTitleFor(invs){
+    if(invs.length===1) return invs[0].invoiceNumber || "Invoice";
+    var months={}; invs.forEach(function(i){ months[i.periodKey]=1; });
+    var ks=Object.keys(months);
+    return "Invoices — "+(ks.length===1 ? monthLabel(ks[0]) : (invs.length+" invoices"));
+  }
+  function restorePrintTitle(){ document.title = APP_TITLE; }
+  function maybePrintTip(){
+    try{
+      if(localStorage.getItem("bb-print-tip-shown")) return;
+      localStorage.setItem("bb-print-tip-shown","1");
+      setTimeout(function(){
+        toast("Tip: in the print dialog, open “More settings” and turn off “Headers and footers” — that removes the browser’s title/URL from the PDF.");
+      }, 400);
+    }catch(e){}
+  }
   function printInvoices(ids){
     var invs=ids.map(function(id){ return state.invoices[id]; }).filter(Boolean);
     if(!invs.length){ toast("Nothing to print"); return; }
     document.getElementById("print-area").innerHTML = invs.map(invoiceBlockHTML).join("");
     document.body.classList.add("printing");
+    document.title = printTitleFor(invs);
+    maybePrintTip();
     try{ window.print(); }
     catch(e){ toast("Printing isn’t available here — open the app in a browser tab to print or save as PDF"); }
-    setTimeout(function(){ document.body.classList.remove("printing"); }, 600);
+    setTimeout(function(){ document.body.classList.remove("printing"); restorePrintTitle(); }, 800);
   }
-  window.addEventListener("afterprint", function(){ document.body.classList.remove("printing"); });
+  window.addEventListener("afterprint", function(){ document.body.classList.remove("printing"); restorePrintTitle(); });
 
   /* ============ CSV / backup export ============ */
   function csvCell(v){ if(v==null) v=""; v=String(v); return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
@@ -1664,40 +1714,69 @@
     return Math.round(s/86400)+" d ago";
   }
 
-  function masterCSV(){
-    var rows=[];
-    rows.push(["MASTER BILLING FILE", "generated "+new Date().toISOString()]);
-    rows.push([]);
-    rows.push(["=== INVOICES ==="]);
-    rows=rows.concat(invoicesToRows(invList()));
-    rows.push([]); rows.push(["=== LINE ITEMS ==="]);
-    rows.push(["Invoice no","Client","Line #","Description","Qty/hrs","Rate","VAT %","Taxable","VAT","Amount"]);
+  /* Real multi-sheet workbook (Invoices / Line Items / Customers / Assignments) via
+     SheetJS, loaded on demand from cdnjs only when the master file is actually used —
+     never loaded just to view the app. */
+  var XLSX_CDN = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+  function loadSheetJS(){
+    if(window.XLSX) return Promise.resolve(window.XLSX);
+    if(loadSheetJS._p) return loadSheetJS._p;
+    loadSheetJS._p = new Promise(function(res,rej){
+      var s=document.createElement("script");
+      s.src=XLSX_CDN;
+      s.onload=function(){ window.XLSX ? res(window.XLSX) : rej(new Error("XLSX did not load")); };
+      s.onerror=function(){ rej(new Error("Could not load the spreadsheet library")); };
+      document.head.appendChild(s);
+    });
+    return loadSheetJS._p;
+  }
+
+  function masterSheets(){
+    var invoiceRows = invoicesToRows(invList());
+
+    var lineRows=[["Invoice no","Client","Line #","Description","Qty/hrs","Rate","VAT %","Taxable","VAT","Amount"]];
     invList().slice().sort(function(a,b){ return (a.periodKey+a.clientId)<(b.periodKey+b.clientId)?-1:1; }).forEach(function(i){
       getLines(i).forEach(function(l,ix){
-        rows.push([ i.invoiceNumber||"", clientName(i.clientId), ix+1, l.description||"",
+        lineRows.push([ i.invoiceNumber||"", clientName(i.clientId), ix+1, l.description||"",
           (l.qty===""||l.qty==null)?"":l.qty, l.rate, l.vatRate, l.taxable, l.vat, l.amount ]);
       });
     });
-    rows.push([]); rows.push(["=== CLIENTS ==="]);
-    rows.push(["Name","Contact","Phone","Email","TRN","Address"]);
-    Object.keys(state.clients).forEach(function(k){ var c=state.clients[k];
-      rows.push([ c.name||"", c.contact||"", c.phone||"", c.email||"", clientTRN(c), (c.address||"").replace(/\s+/g," ") ]); });
-    rows.push([]); rows.push(["=== ASSIGNMENTS ==="]);
-    rows.push(["Client","Description","Cycle","Fee","VAT %","Invoice day","First month","Last month","Active"]);
-    Object.keys(state.assignments).forEach(function(k){ var a=state.assignments[k];
-      rows.push([ clientName(a.clientId), a.description||"", FREQ[a.frequency]||a.frequency, num(a.amount), num(a.taxRate),
-        a.invoiceDay, a.startMonth||"", a.endMonth||"", a.active?"Yes":"No" ]); });
-    return toCSV(rows);
+
+    var custRows=[["Name","Contact","Phone","Email","TRN","Address"]];
+    Object.keys(state.clients).sort(function(x,y){ return (state.clients[x].name||"").toLowerCase()<(state.clients[y].name||"").toLowerCase()?-1:1; })
+      .forEach(function(k){ var c=state.clients[k];
+        custRows.push([ c.name||"", c.contact||"", c.phone||"", c.email||"", clientTRN(c), (c.address||"").replace(/\s+/g," ") ]); });
+
+    var asgnRows=[["Client","Description","Cycle","Fee","VAT %","Invoice day","First month","Last month","Active"]];
+    Object.keys(state.assignments)
+      .sort(function(x,y){
+        var cx=clientName(state.assignments[x].clientId).toLowerCase(), cy=clientName(state.assignments[y].clientId).toLowerCase();
+        if(cx!==cy) return cx<cy?-1:1;
+        return (state.assignments[x].description||"").toLowerCase()<(state.assignments[y].description||"").toLowerCase()?-1:1;
+      })
+      .forEach(function(k){ var a=state.assignments[k];
+        asgnRows.push([ clientName(a.clientId), a.description||"", FREQ[a.frequency]||a.frequency, num(a.amount), num(a.taxRate),
+          a.invoiceDay, a.startMonth||"", a.endMonth||"", a.active?"Yes":"No" ]); });
+
+    return [
+      ["Invoices", invoiceRows],
+      ["Line Items", lineRows],
+      ["Customers", custRows],
+      ["Assignments", asgnRows]
+    ];
   }
 
+  var MASTER_FMT = 2; /* bump when the master file's structure changes, forcing a re-link */
   var master = {
     handle:null, linked:false, needsReconnect:false, lastSync:0, timer:null, writing:false,
     supported: (function(){ try{ return typeof window!=="undefined" && typeof window.showSaveFilePicker==="function"; }catch(e){ return false; } })(),
     init:function(){
       var self=this;
       if(!self.supported) return;
-      idbGet("masterHandle").then(function(h){
+      Promise.all([idbGet("masterHandle"), idbGet("masterFmt")]).then(function(r){
+        var h=r[0], fmt=r[1];
         if(!h || !h.queryPermission) return;
+        if(fmt!==MASTER_FMT){ idbDel("masterHandle"); idbDel("masterFmt"); return; }
         self.handle=h;
         return h.queryPermission({mode:"readwrite"}).then(function(p){
           if(p==="granted"){ self.linked=true; }
@@ -1710,11 +1789,11 @@
       var self=this;
       if(!self.supported){ toast("Open the app as a file in Edge or Chrome to use this"); return; }
       window.showSaveFilePicker({
-        suggestedName:"Master Billing File.csv",
-        types:[{ description:"CSV (Excel)", accept:{ "text/csv":[".csv"] } }]
+        suggestedName:"Master Billing File.xlsx",
+        types:[{ description:"Excel Workbook", accept:{ "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx"] } }]
       }).then(function(h){
         self.handle=h; self.linked=true; self.needsReconnect=false;
-        return idbSet("masterHandle", h).then(function(){ return self._write(); });
+        return Promise.all([idbSet("masterHandle", h), idbSet("masterFmt", MASTER_FMT)]).then(function(){ return self._write(); });
       }).then(function(){ toast("Master file linked — it updates automatically from now on"); scheduleRender(); })
       .catch(function(e){ if(e && e.name==="AbortError") return; console.warn(e); toast("Could not link that file"); });
     },
@@ -1728,7 +1807,7 @@
     },
     unlink:function(){
       this.handle=null; this.linked=false; this.needsReconnect=false;
-      idbDel("masterHandle").catch(function(){});
+      idbDel("masterHandle").catch(function(){}); idbDel("masterFmt").catch(function(){});
       toast("Master file unlinked"); scheduleRender();
     },
     syncNow:function(){
@@ -1746,8 +1825,16 @@
       var self=this;
       if(!self.handle || self.writing) return Promise.resolve(false);
       self.writing=true;
-      return self.handle.createWritable().then(function(w){
-        return w.write(masterCSV()).then(function(){ return w.close(); });
+      return loadSheetJS().then(function(XLSX){
+        var wb=XLSX.utils.book_new();
+        masterSheets().forEach(function(pair){
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(pair[1]), pair[0]);
+        });
+        var buf=XLSX.write(wb, {type:"array", bookType:"xlsx"});
+        return self.handle.createWritable().then(function(w){
+          return w.write(new Blob([buf], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}))
+            .then(function(){ return w.close(); });
+        });
       }).then(function(){
         self.writing=false; self.lastSync=Date.now(); scheduleRender(); return true;
       }).catch(function(e){
@@ -1763,7 +1850,7 @@
       return '<p class="note">This works only when you open <b>billing-book.html</b> directly in <b>Microsoft Edge</b> or <b>Chrome</b> (not inside the Claude page, and not in some other browsers).</p>';
     }
     if(master.linked){
-      return '<p class="note">Linked. The file is rewritten a moment after any change — OneDrive then uploads it to SharePoint.'
+      return '<p class="note">Linked. The workbook (Invoices, Line Items, Customers, Assignments sheets) is rewritten a moment after any change — OneDrive then uploads it to SharePoint.'
         + (master.lastSync ? ' Last written '+esc(timeAgo(master.lastSync))+'.' : '') + '</p>'
         + '<div class="rowbtns" style="justify-content:flex-start">'
         + '<button class="btn sm" data-act="masterSync">Sync now</button>'
@@ -1775,7 +1862,7 @@
         + '<button class="btn sm primary" data-act="masterReconnect">Reconnect</button>'
         + '<button class="btn sm danger" data-act="masterUnlink">Forget it</button></div>';
     }
-    return '<p class="note">Pick (or create) a CSV inside your OneDrive-synced SharePoint folder. The app keeps it up to date automatically; OneDrive syncs it to SharePoint.</p>'
+    return '<p class="note">Pick (or create) an .xlsx file inside your OneDrive-synced SharePoint folder. The app keeps 4 sheets up to date automatically — Invoices, Line Items, Customers, Assignments — and OneDrive syncs it to SharePoint.</p>'
       + '<button class="btn sm primary" data-act="masterLink">Link master file</button>';
   }
 
