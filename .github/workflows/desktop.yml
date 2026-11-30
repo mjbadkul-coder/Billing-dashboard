@@ -1,0 +1,66 @@
+name: Build desktop app
+
+# Builds the Billing Book installers for Windows and Mac whenever the app changes on main,
+# and publishes them as the latest GitHub Release, so this link always gives the newest one:
+#   https://github.com/<owner>/<repo>/releases/latest
+on:
+  push:
+    branches: [main]
+    paths: ["billing-book.html", "desktop/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            script: dist:win
+          - os: macos-latest
+            script: dist:mac
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version
+      - run: npm run ${{ matrix.script }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.os }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-v1.0.${{ github.run_number }}
+          name: Billing Book 1.0.${{ github.run_number }}
+          make_latest: "true"
+          body: |
+            **Windows:** download `Billing-Book-win-x64-Setup.exe` and double-click it.
+            **Mac:** download the `.dmg`, open it and drag Billing Book into Applications.
+
+            Your data stays in `OneDrive/Billing Book/Billing Book Data.json` — installing a new version never touches it.
+          files: out/*

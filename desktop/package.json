@@ -1,0 +1,28 @@
+{
+  "name": "billing-book",
+  "productName": "Billing Book",
+  "version": "1.0.0",
+  "description": "Billing, invoicing and compliance tracker",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "sync": "node -e \"const f=require('fs');f.mkdirSync('app',{recursive:true});f.copyFileSync('../billing-book.html','app/index.html')\"",
+    "start": "npm run sync && electron .",
+    "dist:win": "npm run sync && electron-builder --win --publish never",
+    "dist:mac": "npm run sync && electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "44.11.6",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.tatva.billingbook",
+    "productName": "Billing Book",
+    "artifactName": "Billing-Book-${os}-${arch}-Setup.${ext}",
+    "files": ["main.js", "preload.js", "app/**", "build/icon.png"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Billing Book" },
+    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "icon": "build/icon.png", "category": "public.app-category.business" }
+  }
+}

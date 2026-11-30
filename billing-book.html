@@ -1451,6 +1451,7 @@
         okLabel:"Choose file", onOk:function(){ datafile.open(); } });
     },
     dfReconnect:function(){ datafile.reconnect(); },
+    dfShow:function(){ if(DESKTOP) DESKTOP.showInFolder(); },
     dfDisconnect:function(){ confirmDialog({ title:"Disconnect data file?", body:"The file stays in your OneDrive untouched; this browser just stops saving into it.", okLabel:"Disconnect", onOk:function(){ datafile.disconnect(); } }); },
     masterReconnect:function(){ master.reconnect(); },
     masterSync:function(){ master.syncNow(); },
@@ -2190,16 +2191,17 @@
       + '<button class="btn sm primary" data-act="masterLink">Link master file</button>';
   }
 
-  /* ============ Data file = the database (standalone, Edge/Chrome) ============
-     When the app runs on its own (opened from OneDrive or the GitHub website), all
-     data lives in ONE JSON file the user picks, e.g. OneDrive\Billing\Billing Book Data.json.
-     Every change is written to it a moment later; OneDrive syncs it. Same format as the
-     full backup, so a backup downloaded from anywhere can be opened directly as the data file.
-     Partner safety: before each write the file's modified time is checked; if someone else
-     saved since we last read it, their version is loaded first and only OUR changed records
-     are laid on top. The file is also re-checked every 15 s and on window focus, so a
-     partner's saves (arriving through OneDrive) show up without a reload. */
+  /* ============ Data file = the database ============
+     Outside Claude, all data lives in ONE JSON file (same format as the full backup):
+       - Desktop app (window.desktop, from desktop/preload.js): the file is kept automatically,
+         by default in OneDrive\Billing Book\Billing Book Data.json — no picking, no reconnecting.
+       - Browser (Edge/Chrome): the user picks the file once (File System Access API).
+     Every change is written a moment later. Before each write the file's modified time is
+     checked; if someone else saved since we last read it, their version is loaded and only
+     OUR changed records are laid on top. The file is re-checked every 15 s and on focus, so a
+     partner's saves (arriving through OneDrive) appear without a reload. */
   var DATA_COLS = ["clients","assignments","invoices","compliance"];
+  var DESKTOP = (function(){ try{ return window.desktop && typeof window.desktop.read==="function" ? window.desktop : null; }catch(e){ return null; } })();
   function dataPayload(){
     return { _app:"Billing Book", _format:1, _savedAt:new Date().toISOString(),
       clients:state.clients, assignments:state.assignments, invoices:state.invoices,
@@ -2211,28 +2213,56 @@
     state.settings = Object.assign({}, DEFAULT_SETTINGS, o.settings||{});
     store.saveLocal(); scheduleRender();
   }
+  function fsBackend(h){
+    return {
+      read:function(){ return h.getFile().then(function(f){ return f.text().then(function(t){ return { text:t, modified:f.lastModified }; }); }); },
+      stat:function(){ return h.getFile().then(function(f){ return f.lastModified; }); },
+      write:function(text){ return h.createWritable().then(function(w){ return w.write(text).then(function(){ return w.close(); }); })
+        .then(function(){ return h.getFile(); }).then(function(f){ return f.lastModified; }); }
+    };
+  }
+  var desktopBackend = DESKTOP ? {
+    read:function(){ return DESKTOP.read(); },     /* {text, modified} ; text "" if the file doesn't exist yet */
+    stat:function(){ return DESKTOP.stat(); },     /* modified ms, 0 if missing */
+    write:function(text){ return DESKTOP.write(text); }  /* resolves new modified ms */
+  } : null;
+
   var datafile = {
-    handle:null, name:"", linked:false, needsReconnect:false, known:0, lastSync:0,
+    be:null, handle:null, name:"", path:"", linked:false, needsReconnect:false, known:0, lastSync:0,
     dirty:{}, dirtySettings:{}, timer:null, writing:false, poller:null, error:"",
-    supported: (function(){ try{ return typeof window.showSaveFilePicker==="function" && typeof window.showOpenFilePicker==="function"; }catch(e){ return false; } })(),
+    desktop: !!DESKTOP,
+    supported: !!DESKTOP || (function(){ try{ return typeof window.showSaveFilePicker==="function" && typeof window.showOpenFilePicker==="function"; }catch(e){ return false; } })(),
     active:function(){ return store.mode!=="db" && this.supported; },
     init:function(){
       var self=this;
       if(!self.active()) return;
-      idbGet("dataHandle").then(function(h){
-        if(!h || !h.queryPermission) return;
-        self.handle=h; self.name=h.name||"";
-        return h.queryPermission({mode:"readwrite"}).then(function(p){
-          if(p==="granted"){ self.linked=true; return self._load(true); }
-          self.needsReconnect=true; scheduleRender();
-        });
-      }).catch(function(e){ console.warn("datafile init", e); });
+      if(self.desktop){ self._desktopAttach(true); }
+      else {
+        idbGet("dataHandle").then(function(h){
+          if(!h || !h.queryPermission) return;
+          self.handle=h; self.be=fsBackend(h); self.name=h.name||"";
+          return h.queryPermission({mode:"readwrite"}).then(function(p){
+            if(p==="granted"){ self.linked=true; return self._load(true); }
+            self.needsReconnect=true; scheduleRender();
+          });
+        }).catch(function(e){ console.warn("datafile init", e); });
+      }
       window.addEventListener("focus", function(){ self.check(); });
       document.addEventListener("visibilitychange", function(){ if(!document.hidden) self.check(); });
       self.poller=setInterval(function(){ self.check(); }, 15000);
       window.addEventListener("beforeunload", function(e){
-        if(self.linked && (self.pending() || self.writing)){ self._write(); e.preventDefault(); e.returnValue=""; }
+        if(self.linked && (self.pending() || self.writing)){ self._write(); if(!self.desktop){ e.preventDefault(); e.returnValue=""; } }
       });
+    },
+    /* desktop: the program owns the file location; just load it (or create it) */
+    _desktopAttach:function(initial){
+      var self=this;
+      return DESKTOP.info().then(function(info){
+        self.be=desktopBackend; self.name=info.name; self.path=info.path; self.linked=true; self.needsReconnect=false;
+        if(info.exists) return self._load(initial);
+        DATA_COLS.forEach(function(c){ Object.keys(state[c]).forEach(function(id){ self.dirty[c+"\u0001"+id]=1; }); });
+        self.known=0; return self._write().then(function(ok){ if(ok && initial) toast("Created your data file: "+info.path); });
+      }).catch(function(e){ console.warn("desktop attach", e); self.error=String(e&&e.message||e); scheduleRender(); });
     },
     pending:function(){ return Object.keys(this.dirty).length>0 || Object.keys(this.dirtySettings).length>0; },
     touch:function(col,id){
@@ -2248,14 +2278,11 @@
       self.timer=setTimeout(function(){ self._write(); }, 700);
     },
     _readFile:function(){
-      return this.handle.getFile().then(function(f){
-        return f.text().then(function(t){
-          var o = t.trim() ? JSON.parse(t) : {};
-          return { data:o, modified:f.lastModified };
-        });
+      return this.be.read().then(function(r){
+        var t=(r.text||"").trim();
+        return { data: t ? JSON.parse(t) : {}, modified:r.modified };
       });
     },
-    /* load the file into the app; `initial` = on startup (file wins over the browser copy) */
     _load:function(initial){
       var self=this;
       return self._readFile().then(function(r){
@@ -2271,7 +2298,6 @@
         scheduleRender();
       });
     },
-    /* someone else saved → take theirs, then re-apply only our own unsaved changes */
     _mergeRemote:function(remote){
       var self=this, mine={};
       DATA_COLS.forEach(function(c){ mine[c]=state[c]; });
@@ -2288,57 +2314,66 @@
     },
     _write:function(){
       var self=this;
-      if(!self.linked || !self.handle || self.writing) return Promise.resolve(false);
+      if(!self.linked || !self.be || self.writing) return Promise.resolve(false);
       self.writing=true; clearTimeout(self.timer);
       var sentDirty=self.dirty, sentSettings=self.dirtySettings;
-      return self.handle.getFile().then(function(f){
-        if(self.known && f.lastModified > self.known){
-          return f.text().then(function(t){
-            var remote={}; try{ remote = t.trim()?JSON.parse(t):{}; }catch(e){ remote=null; }
-            if(remote && looksLikeData(remote)){ self._mergeRemote(remote); toast("Merged a newer save from the data file"); }
-          });
+      return self.be.stat().then(function(mod){
+        if(self.known && mod > self.known){
+          return self._readFile().then(function(r){
+            if(looksLikeData(r.data)){ self._mergeRemote(r.data); toast("Merged a newer save from the data file"); }
+          }).catch(function(){});
         }
       }).then(function(){
         self.dirty={}; self.dirtySettings={};
-        var text=JSON.stringify(dataPayload(), null, 1);
-        return self.handle.createWritable().then(function(w){ return w.write(text).then(function(){ return w.close(); }); });
-      }).then(function(){ return self.handle.getFile(); })
-      .then(function(f){
-        self.known=f.lastModified; self.lastSync=Date.now(); self.writing=false; self.error="";
+        return self.be.write(JSON.stringify(dataPayload(), null, 1));
+      }).then(function(mod){
+        self.known=mod; self.lastSync=Date.now(); self.writing=false; self.error="";
         store.saveLocal(); scheduleRender(); master.schedule();
         if(self.pending()) self.schedule();
         return true;
       }).catch(function(e){
         self.writing=false; console.warn("datafile write", e);
-        /* keep the changes queued so nothing is lost */
         Object.keys(sentDirty).forEach(function(k){ self.dirty[k]=1; });
         Object.keys(sentSettings).forEach(function(k){ self.dirtySettings[k]=1; });
         if(e && (e.name==="NotAllowedError" || e.name==="SecurityError")){ self.linked=false; self.needsReconnect=true; }
         self.error=String(e && e.message || e);
-        toast("Couldn’t save to the data file — click Reconnect (changes are kept in this browser meanwhile)");
+        toast(self.desktop ? "Couldn’t save the data file — will retry. ("+self.error+")"
+                           : "Couldn’t save to the data file — click Reconnect (changes are kept in this browser meanwhile)");
+        if(self.desktop) setTimeout(function(){ self.schedule(); }, 5000);
         scheduleRender(); return false;
       });
     },
     check:function(){
       var self=this;
-      if(!self.linked || !self.handle || self.writing) return;
-      self.handle.getFile().then(function(f){
-        if(!(f.lastModified > self.known)) return;
-        if(self.pending()) { self._write(); return; }   /* merge path */
+      if(!self.linked || !self.be || self.writing) return;
+      self.be.stat().then(function(mod){
+        if(!(mod > self.known)) return;
+        if(self.pending()) { self._write(); return; }
         return self._load(false).then(function(){ toast("Updated with the latest saved data"); });
       }).catch(function(){});
     },
     _attach:function(h){
-      this.handle=h; this.name=h.name||"data file"; this.linked=true; this.needsReconnect=false; this.error="";
+      this.handle=h; this.be=fsBackend(h); this.name=h.name||"data file"; this.linked=true; this.needsReconnect=false; this.error="";
       return idbSet("dataHandle", h);
     },
     create:function(){
       var self=this;
+      if(self.desktop){
+        /* save everything currently shown into a new file at a chosen place */
+        DESKTOP.chooseSave().then(function(ok){
+          if(!ok) return;
+          return DESKTOP.info().then(function(info){
+            self.name=info.name; self.path=info.path;
+            DATA_COLS.forEach(function(c){ Object.keys(state[c]).forEach(function(id){ self.dirty[c+"\u0001"+id]=1; }); });
+            self.known=0; return self._write().then(function(){ toast("Now saving to "+info.path); });
+          });
+        });
+        return;
+      }
       window.showSaveFilePicker({ suggestedName:"Billing Book Data.json",
         types:[{ description:"Billing Book data", accept:{"application/json":[".json"]} }] })
       .then(function(h){
         return self._attach(h).then(function(){
-          /* new file starts from what this browser currently holds */
           DATA_COLS.forEach(function(c){ Object.keys(state[c]).forEach(function(id){ self.dirty[c+"\u0001"+id]=1; }); });
           self.known=0; return self._write();
         });
@@ -2347,6 +2382,10 @@
     },
     open:function(){
       var self=this;
+      if(self.desktop){
+        DESKTOP.chooseOpen().then(function(ok){ if(!ok) return; self.dirty={}; self.dirtySettings={}; self.known=0; return self._desktopAttach(true); });
+        return;
+      }
       window.showOpenFilePicker({ multiple:false,
         types:[{ description:"Billing Book data or backup", accept:{"application/json":[".json"]} }] })
       .then(function(arr){
@@ -2359,24 +2398,33 @@
     },
     reconnect:function(){
       var self=this;
+      if(self.desktop) return self._desktopAttach(true);
       if(!self.handle) return self.open();
       self.handle.requestPermission({mode:"readwrite"}).then(function(p){
         if(p!=="granted"){ toast("Permission was not granted"); return; }
         self.linked=true; self.needsReconnect=false;
-        /* unsaved browser-side changes are merged on top of the file */
         if(self.pending()) return self._write();
         return self._load(true);
       }).catch(function(e){ console.warn(e); });
     },
     disconnect:function(){
-      this.handle=null; this.linked=false; this.needsReconnect=false; this.name="";
+      this.handle=null; this.be=null; this.linked=false; this.needsReconnect=false; this.name="";
       idbDel("dataHandle").catch(function(){});
       toast("Data file disconnected — the app now keeps data only in this browser"); scheduleRender();
     }
   };
   function datafileStatusHTML(){
-    if(store.mode==="db") return '<p class="note">You are using the Claude-hosted copy; its data is saved to your Claude account. To run independently, open the app from your OneDrive or the GitHub website link and connect a data file there.</p>';
-    if(!datafile.supported) return '<p class="note">Saving to a data file needs <b>Microsoft Edge</b> or <b>Google Chrome</b> on a computer. In this browser, data stays only in the browser — use “Download full backup” regularly.</p>';
+    if(store.mode==="db") return '<p class="note">You are using the Claude-hosted copy; its data is saved to your Claude account. Use “Download full backup (JSON)” above to move it into the desktop app.</p>';
+    if(datafile.desktop){
+      return '<p class="note">Everything is saved automatically to:<br><b class="mono" style="word-break:break-all">'+esc(datafile.path||"…")+'</b><br>'
+        + 'Keep this file in OneDrive so it is backed up. A partner using the desktop app can open the same shared file.'
+        + (datafile.lastSync ? ' Last saved/read '+esc(timeAgo(datafile.lastSync))+'.' : '') + '</p>'
+        + '<div class="rowbtns" style="justify-content:flex-start">'
+        + '<button class="btn sm" data-act="dfShow">Show file in folder</button>'
+        + '<button class="btn sm" data-act="dfOpen">Open another data file / backup</button>'
+        + '<button class="btn sm" data-act="dfCreate">Save to a new location</button></div>';
+    }
+    if(!datafile.supported) return '<p class="note">Saving to a data file needs <b>Microsoft Edge</b> or <b>Google Chrome</b> on a computer, or the desktop app. In this browser, data stays only in the browser — use “Download full backup” regularly.</p>';
     if(datafile.linked){
       return '<p class="note">Connected to <b>'+esc(datafile.name)+'</b>. Every change is saved into it within a second; OneDrive syncs it. Changes saved by a partner appear here automatically.'
         + (datafile.lastSync ? ' Last saved/read '+esc(timeAgo(datafile.lastSync))+'.' : '') + '</p>'
@@ -2394,7 +2442,7 @@
       + '<button class="btn sm" data-act="dfOpen">Open existing data file</button></div>';
   }
   function datafileBanner(){
-    if(!datafile.active()) return "";
+    if(!datafile.active() || datafile.desktop) return "";
     if(datafile.needsReconnect){
       return '<div class="banner calm"><span><b>Reconnect your data file</b> — '+esc(datafile.name)+'. Changes are kept in this browser until you do.</span>'
         + '<button class="btn sm primary" data-act="dfReconnect">Reconnect</button></div>';

@@ -7,20 +7,34 @@ raise VAT tax invoices in a fixed format and track them from **Pending → Raise
 It is a **single self-contained HTML file** — no build step, no dependencies,
 no server. `billing-book.html` is the whole application.
 
-## Run it (independent — no Claude account needed)
+## Run it — desktop app (recommended)
 
-Use **Microsoft Edge or Google Chrome on a computer**.
+**Download:** https://github.com/mjbadkul-coder/billing-dashboard/releases/latest
 
-1. **Open the app** — either
-   - the website: `https://mjbadkul-coder.github.io/billing-dashboard/` (served by GitHub Pages
-     from this repo's `main` branch), or
-   - the file: put `billing-book.html` in your OneDrive folder and double-click it.
-2. **Connect your database file** — the first time, the app shows *"Your data is only in this
-   browser"*. Click **Create data file** and save `Billing Book Data.json` inside your OneDrive
-   (or SharePoint-synced) folder. From then on every change is written into that file within a
-   second, and OneDrive backs it up and syncs it.
-3. **Every later visit** opens the same file automatically. After a browser restart Chrome/Edge
-   may ask you to click **Reconnect** once — a browser security rule.
+- **Windows:** download `Billing-Book-win-x64-Setup.exe` and double-click it. It installs in a
+  few seconds and adds *Billing Book* to the Start menu and desktop. Windows may show
+  "Windows protected your PC" because the app isn't code-signed — click **More info → Run anyway**.
+- **Mac:** download the `.dmg`, drag *Billing Book* into Applications; the first time,
+  right-click it → **Open** (unsigned app).
+
+That's all. On first start the app creates its database file automatically at
+`OneDrive\Billing Book\Billing Book Data.json` (or in Documents if OneDrive isn't found) and
+saves every change into it — no browser, no links, no Claude, no reconnecting. To update, download
+and run the newest installer; your data file is never touched.
+
+**Bringing data over from the Claude copy:** there, Settings → Data & backup → **Download full
+backup (JSON)**; in the desktop app, Settings → Data & backup → **Restore from backup** and pick
+that file.
+
+The installers are built automatically by GitHub Actions (`.github/workflows/desktop.yml`) every
+time the app changes on `main`; the desktop wrapper lives in `desktop/`.
+
+## Run it in a browser (alternative)
+
+Use **Microsoft Edge or Google Chrome on a computer**. Open `billing-book.html` (double-click it from
+your OneDrive folder), click **Create data file** and save `Billing Book Data.json` in OneDrive. From
+then on every change is written into that file; after a browser restart you may need to click
+**Reconnect** once.
 
 ### Where the data is
 
@@ -31,27 +45,22 @@ working copy so a short disconnection loses nothing.
 
 ### Sharing with a partner
 
-Share the OneDrive/SharePoint folder with them. They open the same app link, choose
-**Open existing data file**, and pick the shared file. Before every save the app checks whether
+Share the OneDrive/SharePoint folder with them. They install the desktop app, then Settings →
+Data & backup → **Open another data file** (browser: **Open existing data file**) and pick the
+shared file. Before every save the app checks whether
 someone else saved in the meantime; if so it loads their version and lays only your own changes
 on top, and it re-reads the file every 15 seconds, so you see each other's updates. Suited to a
 few people taking turns, not many typing at the same moment.
-
-### Moving data from the Claude-hosted copy
-
-In the Claude copy: Settings → Data & backup → **Download full backup (JSON)**. Save that file in
-your OneDrive folder, then in the independent app choose **Open existing data file** and pick it —
-the backup format *is* the data-file format.
 
 ### Backups
 
 The data file is already in OneDrive (which keeps version history). For an extra snapshot use
 Settings → Data & backup → **Download full backup (JSON)**.
 
-### Other browsers
+### Other browsers and phones
 
-Safari, Firefox and phones can't write to a file this way; there the app keeps data only in that
-browser, so use it from Edge/Chrome on a computer.
+Safari, Firefox and phones can't write to a file; there the app keeps data only in that browser.
+Use the desktop app (or Edge/Chrome on a computer).
 
 ## What it does
 
@@ -85,7 +94,10 @@ line items.
 - Vanilla JavaScript, no framework. All HTML/CSS/JS is inline in the one file.
 - The only external resource is Google Fonts, loaded via `<link>`.
 - Light/dark aware; responsive.
-- Storage, in order: a Claude Artifact uses its `db` capability; standalone in Edge/Chrome the
+- Desktop app: Electron wrapper in `desktop/` (`main.js` keeps the data file path and does the
+  file I/O; `preload.js` exposes only `window.desktop.{info,read,stat,write,chooseOpen,chooseSave,showInFolder}`).
+  Run locally with `cd desktop && npm install && npm start`.
+- Storage, in order: desktop app → its data file; a Claude Artifact uses its `db` capability; standalone in Edge/Chrome the
   user-chosen JSON data file is the database (File System Access API; handle kept in IndexedDB),
   with `localStorage` as a working copy; other browsers use `localStorage` only.
 
