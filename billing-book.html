@@ -1,3 +1,5 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Billing Book</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -458,8 +460,8 @@
       var p = (window.claude && window.claude.use) ? window.claude.use("db") : Promise.resolve(null);
       Promise.resolve(p).then(function(db){
         if(db){ self.mode="db"; self.db=db; self.subscribe(); setSync("db"); }
-        else { self.mode="local"; self.loadLocal(); markReady(); setSync("local"); }
-      }).catch(function(){ self.mode="local"; self.loadLocal(); markReady(); setSync("local"); });
+        else { self.mode="local"; self.loadLocal(); markReady(); setSync("local"); datafile.init(); }
+      }).catch(function(){ self.mode="local"; self.loadLocal(); markReady(); setSync("local"); datafile.init(); });
       setTimeout(function(){ if(!state.ready){ markReady(); } }, 11000);
     },
     subscribe:function(){
@@ -501,7 +503,7 @@
           self.db.doc("settings/business").set(deep(state.settings)).catch(function(){
             self.db.doc("settings/business").set(deep(state.settings)).catch(function(){ toast("Could not save settings — check your connection."); });
           });
-        } else { self.saveLocal(); }
+        } else { self.saveLocal(); datafile.touch("settings", Object.keys(obj||{})); }
         scheduleRender(); return Promise.resolve();
       }
       state[col] = Object.assign({}, state[col]); state[col][id]=obj;
@@ -510,14 +512,14 @@
         return self.db.doc(col+"/"+id).set(deep(obj)).catch(function(){
           return self.db.doc(col+"/"+id).set(deep(obj)).catch(function(){ toast("Save failed — check your connection and try again."); });
         });
-      } else { self.saveLocal(); return Promise.resolve(); }
+      } else { self.saveLocal(); datafile.touch(col, id); return Promise.resolve(); }
     },
     del:function(col, id){
       var self=this;
       state[col] = Object.assign({}, state[col]); delete state[col][id];
       scheduleRender(); master.schedule();
       if(self.mode==="db"){ return self.db.doc(col+"/"+id).delete().catch(function(){}); }
-      self.saveLocal(); return Promise.resolve();
+      self.saveLocal(); datafile.touch(col, id); return Promise.resolve();
     }
   };
   function setSync(mode){
@@ -882,6 +884,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(".navbtn"), function(b){
       b.classList.toggle("active", b.dataset.view===state.view);
     });
+    updateSyncTag();
     if(!state.ready){ return; }
     var v=state.view;
     if(v==="dashboard") $app.innerHTML = viewDashboard();
@@ -890,6 +893,8 @@
     else if(v==="compliance") $app.innerHTML = viewCompliance();
     else if(v==="reports") $app.innerHTML = viewReports();
     else if(v==="settings"){ $app.innerHTML = viewSettings(); wireSettings(); }
+    var bn=datafileBanner();
+    if(bn && !(v==="settings" && settingsTab==="data")) $app.insertAdjacentHTML("afterbegin", bn);
   }
   function firstRunNeeded(){ return Object.keys(state.clients).length===0 && Object.keys(state.assignments).length===0 && Object.keys(state.invoices).length===0; }
 
@@ -1300,7 +1305,11 @@
       + '<label class="btn" style="cursor:pointer">Restore from backup<input type="file" id="importFile" accept="application/json,.json" hidden></label>'
       + '</div>'
       + '<div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px">'
-      + '<div style="font-weight:700;font-size:13px;margin-bottom:4px">Live master billing file</div>'
+      + '<div style="font-weight:700;font-size:13px;margin-bottom:4px">Data file (your database)</div>'
+      + datafileStatusHTML()
+      + '</div>'
+      + '<div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px">'
+      + '<div style="font-weight:700;font-size:13px;margin-bottom:4px">Live master billing file (Excel copy)</div>'
       + masterStatusHTML()
       + '</div>'
       + '</div></div>';
@@ -1434,6 +1443,15 @@
     },
     settab:function(el){ settingsTab=el.dataset.tab; render(); window.scrollTo(0,0); },
     masterLink:function(){ master.link(); },
+    dfCreate:function(){ datafile.create(); },
+    dfOpen:function(){
+      var n=DATA_COLS.reduce(function(t,c){ return t+Object.keys(state[c]).length; },0);
+      if(!n || datafile.linked){ datafile.open(); return; }
+      confirmDialog({ title:"Open a data file?", body:"The app will show the contents of the file you pick, replacing the <b>"+n+"</b> records currently held only in this browser. If you want to keep those, use <b>Create data file</b> instead, or download a backup first.",
+        okLabel:"Choose file", onOk:function(){ datafile.open(); } });
+    },
+    dfReconnect:function(){ datafile.reconnect(); },
+    dfDisconnect:function(){ confirmDialog({ title:"Disconnect data file?", body:"The file stays in your OneDrive untouched; this browser just stops saving into it.", okLabel:"Disconnect", onOk:function(){ datafile.disconnect(); } }); },
     masterReconnect:function(){ master.reconnect(); },
     masterSync:function(){ master.syncNow(); },
     masterUnlink:function(){ master.unlink(); },
@@ -2170,6 +2188,228 @@
     }
     return '<p class="note">Pick (or create) an .xlsx file inside your OneDrive-synced SharePoint folder. The app keeps 5 sheets up to date automatically — Invoices, Line Items, Customers, Assignments, Compliance — and OneDrive syncs it to SharePoint.</p>'
       + '<button class="btn sm primary" data-act="masterLink">Link master file</button>';
+  }
+
+  /* ============ Data file = the database (standalone, Edge/Chrome) ============
+     When the app runs on its own (opened from OneDrive or the GitHub website), all
+     data lives in ONE JSON file the user picks, e.g. OneDrive\Billing\Billing Book Data.json.
+     Every change is written to it a moment later; OneDrive syncs it. Same format as the
+     full backup, so a backup downloaded from anywhere can be opened directly as the data file.
+     Partner safety: before each write the file's modified time is checked; if someone else
+     saved since we last read it, their version is loaded first and only OUR changed records
+     are laid on top. The file is also re-checked every 15 s and on window focus, so a
+     partner's saves (arriving through OneDrive) show up without a reload. */
+  var DATA_COLS = ["clients","assignments","invoices","compliance"];
+  function dataPayload(){
+    return { _app:"Billing Book", _format:1, _savedAt:new Date().toISOString(),
+      clients:state.clients, assignments:state.assignments, invoices:state.invoices,
+      compliance:state.compliance, settings:state.settings };
+  }
+  function looksLikeData(o){ return o && typeof o==="object" && (o._app==="Billing Book" || o.clients || o.invoices || o.settings); }
+  function applyData(o){
+    DATA_COLS.forEach(function(c){ state[c] = (o[c] && typeof o[c]==="object") ? o[c] : {}; });
+    state.settings = Object.assign({}, DEFAULT_SETTINGS, o.settings||{});
+    store.saveLocal(); scheduleRender();
+  }
+  var datafile = {
+    handle:null, name:"", linked:false, needsReconnect:false, known:0, lastSync:0,
+    dirty:{}, dirtySettings:{}, timer:null, writing:false, poller:null, error:"",
+    supported: (function(){ try{ return typeof window.showSaveFilePicker==="function" && typeof window.showOpenFilePicker==="function"; }catch(e){ return false; } })(),
+    active:function(){ return store.mode!=="db" && this.supported; },
+    init:function(){
+      var self=this;
+      if(!self.active()) return;
+      idbGet("dataHandle").then(function(h){
+        if(!h || !h.queryPermission) return;
+        self.handle=h; self.name=h.name||"";
+        return h.queryPermission({mode:"readwrite"}).then(function(p){
+          if(p==="granted"){ self.linked=true; return self._load(true); }
+          self.needsReconnect=true; scheduleRender();
+        });
+      }).catch(function(e){ console.warn("datafile init", e); });
+      window.addEventListener("focus", function(){ self.check(); });
+      document.addEventListener("visibilitychange", function(){ if(!document.hidden) self.check(); });
+      self.poller=setInterval(function(){ self.check(); }, 15000);
+      window.addEventListener("beforeunload", function(e){
+        if(self.linked && (self.pending() || self.writing)){ self._write(); e.preventDefault(); e.returnValue=""; }
+      });
+    },
+    pending:function(){ return Object.keys(this.dirty).length>0 || Object.keys(this.dirtySettings).length>0; },
+    touch:function(col,id){
+      if(!this.active()) return;
+      if(col==="settings"){ var self=this; (id||[]).forEach(function(k){ self.dirtySettings[k]=1; }); }
+      else this.dirty[col+"\u0001"+id]=1;
+      this.schedule();
+    },
+    schedule:function(){
+      var self=this;
+      if(!self.linked) return;
+      clearTimeout(self.timer);
+      self.timer=setTimeout(function(){ self._write(); }, 700);
+    },
+    _readFile:function(){
+      return this.handle.getFile().then(function(f){
+        return f.text().then(function(t){
+          var o = t.trim() ? JSON.parse(t) : {};
+          return { data:o, modified:f.lastModified };
+        });
+      });
+    },
+    /* load the file into the app; `initial` = on startup (file wins over the browser copy) */
+    _load:function(initial){
+      var self=this;
+      return self._readFile().then(function(r){
+        if(!looksLikeData(r.data) && Object.keys(r.data).length){ throw new Error("not a Billing Book data file"); }
+        applyData(r.data); self.known=r.modified; self.lastSync=Date.now(); self.error="";
+        self.dirty={}; self.dirtySettings={};
+        markReady(); scheduleRender();
+        if(initial) toast("Loaded data from "+self.name);
+      }).catch(function(e){
+        console.warn("datafile load", e); self.error=String(e && e.message || e);
+        if(e && (e.name==="NotAllowedError" || e.name==="SecurityError")){ self.linked=false; self.needsReconnect=true; }
+        else toast("Couldn’t read "+self.name+" — "+self.error);
+        scheduleRender();
+      });
+    },
+    /* someone else saved → take theirs, then re-apply only our own unsaved changes */
+    _mergeRemote:function(remote){
+      var self=this, mine={};
+      DATA_COLS.forEach(function(c){ mine[c]=state[c]; });
+      var mySettings=state.settings;
+      var merged={ settings:Object.assign({}, DEFAULT_SETTINGS, remote.settings||{}) };
+      DATA_COLS.forEach(function(c){ merged[c]=Object.assign({}, remote[c]||{}); });
+      Object.keys(self.dirty).forEach(function(k){
+        var p=k.split("\u0001"), c=p[0], id=p[1];
+        if(mine[c] && mine[c][id]) merged[c][id]=mine[c][id]; else delete merged[c][id];
+      });
+      Object.keys(self.dirtySettings).forEach(function(k){ merged.settings[k]=mySettings[k]; });
+      DATA_COLS.forEach(function(c){ state[c]=merged[c]; });
+      state.settings=merged.settings;
+    },
+    _write:function(){
+      var self=this;
+      if(!self.linked || !self.handle || self.writing) return Promise.resolve(false);
+      self.writing=true; clearTimeout(self.timer);
+      var sentDirty=self.dirty, sentSettings=self.dirtySettings;
+      return self.handle.getFile().then(function(f){
+        if(self.known && f.lastModified > self.known){
+          return f.text().then(function(t){
+            var remote={}; try{ remote = t.trim()?JSON.parse(t):{}; }catch(e){ remote=null; }
+            if(remote && looksLikeData(remote)){ self._mergeRemote(remote); toast("Merged a newer save from the data file"); }
+          });
+        }
+      }).then(function(){
+        self.dirty={}; self.dirtySettings={};
+        var text=JSON.stringify(dataPayload(), null, 1);
+        return self.handle.createWritable().then(function(w){ return w.write(text).then(function(){ return w.close(); }); });
+      }).then(function(){ return self.handle.getFile(); })
+      .then(function(f){
+        self.known=f.lastModified; self.lastSync=Date.now(); self.writing=false; self.error="";
+        store.saveLocal(); scheduleRender(); master.schedule();
+        if(self.pending()) self.schedule();
+        return true;
+      }).catch(function(e){
+        self.writing=false; console.warn("datafile write", e);
+        /* keep the changes queued so nothing is lost */
+        Object.keys(sentDirty).forEach(function(k){ self.dirty[k]=1; });
+        Object.keys(sentSettings).forEach(function(k){ self.dirtySettings[k]=1; });
+        if(e && (e.name==="NotAllowedError" || e.name==="SecurityError")){ self.linked=false; self.needsReconnect=true; }
+        self.error=String(e && e.message || e);
+        toast("Couldn’t save to the data file — click Reconnect (changes are kept in this browser meanwhile)");
+        scheduleRender(); return false;
+      });
+    },
+    check:function(){
+      var self=this;
+      if(!self.linked || !self.handle || self.writing) return;
+      self.handle.getFile().then(function(f){
+        if(!(f.lastModified > self.known)) return;
+        if(self.pending()) { self._write(); return; }   /* merge path */
+        return self._load(false).then(function(){ toast("Updated with the latest saved data"); });
+      }).catch(function(){});
+    },
+    _attach:function(h){
+      this.handle=h; this.name=h.name||"data file"; this.linked=true; this.needsReconnect=false; this.error="";
+      return idbSet("dataHandle", h);
+    },
+    create:function(){
+      var self=this;
+      window.showSaveFilePicker({ suggestedName:"Billing Book Data.json",
+        types:[{ description:"Billing Book data", accept:{"application/json":[".json"]} }] })
+      .then(function(h){
+        return self._attach(h).then(function(){
+          /* new file starts from what this browser currently holds */
+          DATA_COLS.forEach(function(c){ Object.keys(state[c]).forEach(function(id){ self.dirty[c+"\u0001"+id]=1; }); });
+          self.known=0; return self._write();
+        });
+      }).then(function(ok){ if(ok) toast("Data file created — every change now saves into it"); scheduleRender(); })
+      .catch(function(e){ if(e && e.name==="AbortError") return; console.warn(e); toast("Could not create the data file"); });
+    },
+    open:function(){
+      var self=this;
+      window.showOpenFilePicker({ multiple:false,
+        types:[{ description:"Billing Book data or backup", accept:{"application/json":[".json"]} }] })
+      .then(function(arr){
+        var h=arr[0];
+        return h.requestPermission({mode:"readwrite"}).then(function(p){
+          if(p!=="granted"){ toast("Permission to save into that file was not given"); return; }
+          return self._attach(h).then(function(){ self.known=0; return self._load(true); });
+        });
+      }).catch(function(e){ if(e && e.name==="AbortError") return; console.warn(e); toast("Could not open that file"); });
+    },
+    reconnect:function(){
+      var self=this;
+      if(!self.handle) return self.open();
+      self.handle.requestPermission({mode:"readwrite"}).then(function(p){
+        if(p!=="granted"){ toast("Permission was not granted"); return; }
+        self.linked=true; self.needsReconnect=false;
+        /* unsaved browser-side changes are merged on top of the file */
+        if(self.pending()) return self._write();
+        return self._load(true);
+      }).catch(function(e){ console.warn(e); });
+    },
+    disconnect:function(){
+      this.handle=null; this.linked=false; this.needsReconnect=false; this.name="";
+      idbDel("dataHandle").catch(function(){});
+      toast("Data file disconnected — the app now keeps data only in this browser"); scheduleRender();
+    }
+  };
+  function datafileStatusHTML(){
+    if(store.mode==="db") return '<p class="note">You are using the Claude-hosted copy; its data is saved to your Claude account. To run independently, open the app from your OneDrive or the GitHub website link and connect a data file there.</p>';
+    if(!datafile.supported) return '<p class="note">Saving to a data file needs <b>Microsoft Edge</b> or <b>Google Chrome</b> on a computer. In this browser, data stays only in the browser — use “Download full backup” regularly.</p>';
+    if(datafile.linked){
+      return '<p class="note">Connected to <b>'+esc(datafile.name)+'</b>. Every change is saved into it within a second; OneDrive syncs it. Changes saved by a partner appear here automatically.'
+        + (datafile.lastSync ? ' Last saved/read '+esc(timeAgo(datafile.lastSync))+'.' : '') + '</p>'
+        + '<div class="rowbtns" style="justify-content:flex-start">'
+        + '<button class="btn sm" data-act="dfOpen">Switch to another file</button>'
+        + '<button class="btn sm danger" data-act="dfDisconnect">Disconnect</button></div>';
+    }
+    if(datafile.needsReconnect){
+      return '<p class="note">Your data file <b>'+esc(datafile.name)+'</b> is remembered — the browser just needs your OK to save to it again.</p>'
+        + '<div class="rowbtns" style="justify-content:flex-start"><button class="btn sm primary" data-act="dfReconnect">Reconnect</button>'
+        + '<button class="btn sm danger" data-act="dfDisconnect">Forget it</button></div>';
+    }
+    return '<p class="note"><b>Not connected</b> — data is only in this browser right now. Create a data file inside your OneDrive folder (it starts with everything currently shown), or open an existing one — a backup JSON downloaded from the Claude copy works too.</p>'
+      + '<div class="rowbtns" style="justify-content:flex-start"><button class="btn sm primary" data-act="dfCreate">Create data file</button>'
+      + '<button class="btn sm" data-act="dfOpen">Open existing data file</button></div>';
+  }
+  function datafileBanner(){
+    if(!datafile.active()) return "";
+    if(datafile.needsReconnect){
+      return '<div class="banner calm"><span><b>Reconnect your data file</b> — '+esc(datafile.name)+'. Changes are kept in this browser until you do.</span>'
+        + '<button class="btn sm primary" data-act="dfReconnect">Reconnect</button></div>';
+    }
+    if(!datafile.linked){
+      return '<div class="banner calm"><span><b>Your data is only in this browser.</b> Connect a data file in your OneDrive so it is saved and backed up.</span>'
+        + '<span class="rowbtns"><button class="btn sm primary" data-act="dfCreate">Create data file</button><button class="btn sm" data-act="dfOpen">Open existing</button></span></div>';
+    }
+    return "";
+  }
+  function updateSyncTag(){
+    if(store.mode==="db"){ $syncTag.className="synced"; $syncTag.innerHTML='<i></i><span>Synced to your account</span>'; return; }
+    if(datafile.linked){ $syncTag.className="synced"; $syncTag.innerHTML='<i></i><span>Saved to '+esc(datafile.name)+'</span>'; return; }
+    if(datafile.needsReconnect){ $syncTag.className="synced local"; $syncTag.innerHTML='<i></i><span>Data file needs reconnect</span>'; return; }
+    $syncTag.className="synced local"; $syncTag.innerHTML='<i></i><span>Saved in this browser only</span>';
   }
 
   /* ============ Go ============ */

@@ -7,12 +7,51 @@ raise VAT tax invoices in a fixed format and track them from **Pending → Raise
 It is a **single self-contained HTML file** — no build step, no dependencies,
 no server. `billing-book.html` is the whole application.
 
-## Run it
+## Run it (independent — no Claude account needed)
 
-- **Locally:** open `billing-book.html` in any modern browser (double-click it).
-  Data is saved in that browser's local storage — per device, private to that machine.
-- **Synced across devices:** the same code runs as a private Claude Artifact, where it
-  stores data against your Claude account so it opens with the same data on phone and PC.
+Use **Microsoft Edge or Google Chrome on a computer**.
+
+1. **Open the app** — either
+   - the website: `https://mjbadkul-coder.github.io/billing-dashboard/` (served by GitHub Pages
+     from this repo's `main` branch), or
+   - the file: put `billing-book.html` in your OneDrive folder and double-click it.
+2. **Connect your database file** — the first time, the app shows *"Your data is only in this
+   browser"*. Click **Create data file** and save `Billing Book Data.json` inside your OneDrive
+   (or SharePoint-synced) folder. From then on every change is written into that file within a
+   second, and OneDrive backs it up and syncs it.
+3. **Every later visit** opens the same file automatically. After a browser restart Chrome/Edge
+   may ask you to click **Reconnect** once — a browser security rule.
+
+### Where the data is
+
+All data — clients, assignments, invoices, compliance records, settings — is in that one
+`Billing Book Data.json` file in your OneDrive. Nothing is stored on GitHub (the repo holds
+only the code, and it is public) and nothing is sent to any server. The browser also keeps a
+working copy so a short disconnection loses nothing.
+
+### Sharing with a partner
+
+Share the OneDrive/SharePoint folder with them. They open the same app link, choose
+**Open existing data file**, and pick the shared file. Before every save the app checks whether
+someone else saved in the meantime; if so it loads their version and lays only your own changes
+on top, and it re-reads the file every 15 seconds, so you see each other's updates. Suited to a
+few people taking turns, not many typing at the same moment.
+
+### Moving data from the Claude-hosted copy
+
+In the Claude copy: Settings → Data & backup → **Download full backup (JSON)**. Save that file in
+your OneDrive folder, then in the independent app choose **Open existing data file** and pick it —
+the backup format *is* the data-file format.
+
+### Backups
+
+The data file is already in OneDrive (which keeps version history). For an extra snapshot use
+Settings → Data & backup → **Download full backup (JSON)**.
+
+### Other browsers
+
+Safari, Firefox and phones can't write to a file this way; there the app keeps data only in that
+browser, so use it from Edge/Chrome on a computer.
 
 ## What it does
 
@@ -46,14 +85,9 @@ line items.
 - Vanilla JavaScript, no framework. All HTML/CSS/JS is inline in the one file.
 - The only external resource is Google Fonts, loaded via `<link>`.
 - Light/dark aware; responsive.
-- When published as a Claude Artifact it uses the artifact `db` capability for
-  cross-device persistence and `downloads` for file exports; opened as a plain
-  file it falls back to `localStorage`.
-
-## Backups
-
-Settings → Data & backup → **Download full backup (JSON)**. Keep a copy before
-big changes. Restore from the same screen.
+- Storage, in order: a Claude Artifact uses its `db` capability; standalone in Edge/Chrome the
+  user-chosen JSON data file is the database (File System Access API; handle kept in IndexedDB),
+  with `localStorage` as a working copy; other browsers use `localStorage` only.
 
 ## License
 
