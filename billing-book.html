@@ -79,7 +79,7 @@
   .synced i{ width:7px; height:7px; border-radius:50%; background:var(--s-received); display:inline-block; }
   .synced.local i{ background:var(--s-pending); }
 
-  .main{ padding:30px clamp(16px,4vw,52px) 90px; max-width:1160px; width:100%; }
+  .main{ padding:30px clamp(16px,4vw,52px) 90px; max-width:1160px; width:100%; min-width:0; }
 
   @media (max-width:860px){
     .shell{ grid-template-columns:1fr; }
@@ -141,7 +141,7 @@
   .monthbar .nav button{ border:0; background:transparent; color:var(--ink-mute); cursor:pointer; font-size:15px; padding:7px 11px; }
   .monthbar .nav button:hover{ color:var(--ink); }
   .monthbar .nav span{ padding:0 6px; font-weight:600; font-family:"Spectral",Georgia,serif; font-size:15px; min-width:132px; text-align:center; }
-  .monthbar input[type=month]{ font-family:inherit; font-size:12px; padding:6px 8px; border:1px solid var(--line-strong);
+  .monthbar input[type=month]{ width:auto; font-family:inherit; font-size:12px; padding:6px 8px; border:1px solid var(--line-strong);
     border-radius:8px; background:var(--surface); color:var(--ink-mute); }
   .monthbar .grow{ flex:1; }
   .headline{ font-size:14px; color:var(--ink-mute); margin:0 0 14px; }
@@ -197,7 +197,7 @@
   input:focus,select:focus,textarea:focus{ outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent); }
   textarea{ resize:vertical; min-height:64px; }
   input[type=checkbox]{ width:auto; }
-  .checkline{ flex-direction:row; align-items:center; gap:8px; }
+  label.fld.checkline{ flex-direction:row; align-items:center; gap:8px; }
 
   .liwrap{ border:1px solid var(--line); border-radius:8px; padding:10px; background:var(--surface-2); }
   .lihead, .lirow{ display:grid; grid-template-columns:1fr 66px 96px 74px 30px; gap:6px; align-items:center; min-width:460px; }
@@ -243,6 +243,29 @@
   .agecells .n{ font-family:"Spectral",Georgia,serif; font-size:22px; margin-top:3px; }
   .agecells .v{ font-size:12px; color:var(--ink-mute); font-family:"IBM Plex Mono",monospace; }
   .agecells .c.hot .n{ color:var(--s-overdue); }
+
+  .ctags{ display:flex; gap:4px; flex-wrap:wrap; }
+  .ctag{ display:inline-block; font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
+    padding:2px 6px; border-radius:5px; background:var(--accent-soft); color:var(--accent); }
+  .filters{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:16px; }
+  .filters select{ width:auto; padding:6px 8px; font-size:12.5px; }
+  .chips{ display:inline-flex; border:1px solid var(--line-strong); border-radius:8px; overflow:hidden; background:var(--surface); }
+  .chips button{ border:0; border-right:1px solid var(--line); background:transparent; color:var(--ink-mute); font-size:12.5px;
+    font-weight:600; padding:7px 12px; cursor:pointer; }
+  .chips button:last-child{ border-right:0; }
+  .chips button.on{ background:var(--accent); color:var(--accent-ink); }
+  .seg button.on.s-progress{ background:var(--s-raised); }
+  .seg.nowrap button{ white-space:nowrap; }
+  .tile .amt.plain{ font-family:inherit; }
+  .pill.filed{ background:var(--s-received-bg); color:var(--s-received); }
+  .pill.soon{ background:var(--s-pending-bg); color:var(--s-pending); }
+  .csec{ border:1px solid var(--line); border-radius:8px; padding:12px; background:var(--surface-2); display:flex; flex-direction:column; gap:10px; }
+  .csec h3{ font-size:14px; }
+  .csec .fgrid{ gap:10px 12px; }
+  .banner{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--s-overdue-bg);
+    color:var(--ink); border:1px solid var(--line); border-left:3px solid var(--s-overdue); border-radius:var(--radius);
+    padding:10px 14px; margin-bottom:16px; font-size:13px; }
+  .banner.calm{ background:var(--surface); border-left-color:var(--s-pending); }
 
   /* ---------- Print (Tatva / Zoho-style tax invoice) ---------- */
   #print-area{ display:none; }
@@ -307,6 +330,7 @@
     <button class="navbtn" data-act="nav" data-view="dashboard"><span class="dot"></span>Dashboard</button>
     <button class="navbtn" data-act="nav" data-view="clients"><span class="dot"></span>Clients</button>
     <button class="navbtn" data-act="nav" data-view="assignments"><span class="dot"></span>Assignments</button>
+    <button class="navbtn" data-act="nav" data-view="compliance"><span class="dot"></span>Compliance</button>
     <button class="navbtn" data-act="nav" data-view="reports"><span class="dot"></span>Reports</button>
     <button class="navbtn" data-act="nav" data-view="settings"><span class="dot"></span>Settings</button>
     <div class="spacer"></div>
@@ -337,7 +361,8 @@
     bankDetails:"", invoicePrefix:"", currency:"AED", defaultTaxRate:5, nextInvoiceSerial:0,
     terms:"Due on receipt",
     termsConditions:"*Clients without annual contract are due on the receipt.\n*Any discrepancies must be reported within 7 days of receipt of this invoice.",
-    footerNote:"This is a computer-generated document. Authorised signature required on printed copies."
+    footerNote:"This is a computer-generated document. Authorised signature required on printed copies.",
+    vatDueDay:28, ctMonths:9, holidays:""
   };
 
   /* ============ Date / FY helpers ============ */
@@ -418,7 +443,8 @@
 
   /* ============ State ============ */
   var state = {
-    clients:{}, assignments:{}, invoices:{}, settings:Object.assign({}, DEFAULT_SETTINGS),
+    clients:{}, assignments:{}, invoices:{}, compliance:{}, settings:Object.assign({}, DEFAULT_SETTINGS),
+    compType:"all", compRange:"open", compClient:"",
     view:"dashboard", selMonth: ym(todayISO()), repFy: curFy(), ready:false
   };
   var $app = document.getElementById("app");
@@ -438,7 +464,7 @@
     },
     subscribe:function(){
       var self=this;
-      ["clients","assignments","invoices"].forEach(function(col){
+      ["clients","assignments","invoices","compliance"].forEach(function(col){
         self.db.collection(col).onSnapshot(function(snap){
           var map={};
           snap.docs.forEach(function(d){ if(d.exists) map[d.id]=d.data(); });
@@ -456,14 +482,14 @@
         if(raw){
           var o=JSON.parse(raw);
           state.clients=o.clients||{}; state.assignments=o.assignments||{};
-          state.invoices=o.invoices||{}; state.settings=Object.assign({}, DEFAULT_SETTINGS, o.settings||{});
+          state.invoices=o.invoices||{}; state.compliance=o.compliance||{}; state.settings=Object.assign({}, DEFAULT_SETTINGS, o.settings||{});
         }
       }catch(e){}
     },
     saveLocal:function(){
       try{
         localStorage.setItem(LS_KEY, JSON.stringify({
-          clients:state.clients, assignments:state.assignments, invoices:state.invoices, settings:state.settings
+          clients:state.clients, assignments:state.assignments, invoices:state.invoices, compliance:state.compliance, settings:state.settings
         }));
       }catch(e){}
     },
@@ -650,6 +676,207 @@
     return out;
   }
 
+  /* ============ Compliance tracker (VAT / Corporate tax / Audit) ============
+     Client record carries:  vat:{on, period:"quarterly"|"monthly", firstEnd:"YYYY-MM"}
+                             ct:{on}, audit:{on}, fyEnd:"YYYY-MM" (first financial year end tracked)
+     Obligations are computed from those settings; only the filing status is stored,
+     in the "compliance" collection, keyed clientId__type__periodEnd. */
+  var COMP_TYPES = { vat:"VAT return", ct:"Corporate tax return", audit:"Annual audit" };
+  var COMP_SHORT = { vat:"VAT", ct:"CT", audit:"Audit" };
+  var COMP_STATUS = { pending:"Pending", progress:"In progress", filed:"Filed" };
+
+  function lastDayOf(ymStr){ var p=ymStr.split("-").map(Number); return ymStr+"-"+pad(new Date(p[0],p[1],0).getDate()); }
+  function addDaysISO(iso,n){ var p=iso.split("-").map(Number); var d=new Date(p[0],p[1]-1,p[2]+n);
+    return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+  function parseHolidays(){
+    var set={};
+    String(state.settings.holidays||"").split(/[\n,;]+/).forEach(function(t){
+      t=t.trim(); if(!t) return; var m;
+      if((m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) set[m[1]+"-"+pad(+m[2])+"-"+pad(+m[3])]=1;
+      else if((m=t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/))) set[m[3]+"-"+pad(+m[2])+"-"+pad(+m[1])]=1;
+    });
+    return set;
+  }
+  /* UAE weekend is Saturday & Sunday; listed public holidays are skipped too */
+  function nextWorkingDay(iso, hol){
+    for(var i=0;i<30;i++){
+      var p=iso.split("-").map(Number), wd=new Date(p[0],p[1]-1,p[2]).getDay();
+      if(wd!==0 && wd!==6 && !hol[iso]) return iso;
+      iso=addDaysISO(iso,1);
+    }
+    return iso;
+  }
+  function vatDueDate(periodEnd, hol){
+    var m=addMonths(periodEnd,1), p=m.split("-").map(Number);
+    var raw=p[0]+"-"+pad(p[1])+"-"+pad(clampDay(p[0],p[1], num(state.settings.vatDueDay)||28));
+    return { raw:raw, due:nextWorkingDay(raw, hol) };
+  }
+  function ctDueDate(fyEnd){ var n=num(state.settings.ctMonths)||9; var d=lastDayOf(addMonths(fyEnd,n)); return { raw:d, due:d }; }
+  function compId(cid,type,pe){ return cid+"__"+type+"__"+pe; }
+  function periodLabel(type, pe, period){
+    if(type==="vat"){
+      if(period==="monthly") return monthShort(pe);
+      var st=addMonths(pe,-2), a=monthShort(st).split(" "), b=monthShort(pe).split(" ");
+      return a[0]+(a[1]!==b[1]?" "+a[1]:"")+" – "+b[0]+" "+b[1];
+    }
+    return "FY ended "+fmtDate(lastDayOf(pe));
+  }
+  function clientComplianceOn(c){ return !!(c && ((c.vat&&c.vat.on&&c.vat.firstEnd) || (c.fyEnd && ((c.ct&&c.ct.on)||(c.audit&&c.audit.on))))); }
+
+  /* every obligation from each client's first tracked period up to `horizon` (a due-date ISO) */
+  function complianceItems(horizon){
+    var out=[], hol=parseHolidays(), today=todayISO();
+    Object.keys(state.clients).forEach(function(cid){
+      var c=state.clients[cid];
+      function push(type, pe, dd, period){
+        var id=compId(cid,type,pe), rec=state.compliance[id]||null, st=rec&&rec.status||"pending";
+        out.push({ id:id, clientId:cid, client:c, type:type, periodEnd:pe, period:period||"",
+          label:periodLabel(type,pe,period), due:dd.due, rawDue:dd.raw, rec:rec, status:st,
+          days:daysBetween(today, dd.due), overdue: st!=="filed" && dd.due<today });
+      }
+      if(c.vat && c.vat.on && /^\d{4}-\d{2}$/.test(c.vat.firstEnd||"")){
+        var step = c.vat.period==="monthly" ? 1 : 3, pe=c.vat.firstEnd;
+        for(var i=0;i<400;i++){ var dd=vatDueDate(pe,hol); if(dd.due>horizon) break; push("vat",pe,dd,c.vat.period||"quarterly"); pe=addMonths(pe,step); }
+      }
+      if(/^\d{4}-\d{2}$/.test(c.fyEnd||"")){
+        ["ct","audit"].forEach(function(t){
+          if(!(c[t] && c[t].on)) return;
+          var fe=c.fyEnd;
+          for(var j=0;j<60;j++){ var d2=ctDueDate(fe); if(d2.due>horizon) break; push(t,fe,d2); fe=addMonths(fe,12); }
+        });
+      }
+    });
+    /* status records whose client settings no longer generate them (e.g. start moved) are ignored */
+    out.sort(function(a,b){ return a.due<b.due?-1:a.due>b.due?1:(a.client.name||"").toLowerCase()<(b.client.name||"").toLowerCase()?-1:1; });
+    return out;
+  }
+  function compSummary(){
+    var today=todayISO(), items=complianceItems(addDaysISO(today,30));
+    var s={ overdue:0, week:0, month:0 };
+    items.forEach(function(x){ if(x.status==="filed") return;
+      if(x.overdue) s.overdue++; else if(x.days<=7) s.week++; else s.month++; });
+    return s;
+  }
+  function dueText(x){
+    if(x.status==="filed") return '<span class="pill filed">Filed'+(x.rec&&x.rec.filedOn?' '+esc(fmtDate(x.rec.filedOn)):'')+'</span>';
+    if(x.overdue) return '<span class="pill overdue">'+(-x.days)+' day'+(x.days===-1?"":"s")+' overdue</span>';
+    if(x.days===0) return '<span class="pill overdue">Due today</span>';
+    if(x.days<=30) return '<span class="pill soon">'+x.days+' day'+(x.days===1?"":"s")+' left</span>';
+    return '<span class="sub2">'+x.days+' days left</span>';
+  }
+
+  function viewCompliance(){
+    var today=todayISO(), yr=new Date().getFullYear();
+    var head='<div class="phead"><div><h1>Compliance tracker</h1>'
+      + '<p>VAT, corporate tax and audit deadlines for every client — worked out from each client’s settings.</p></div>'
+      + '<div class="rowbtns"><button class="btn sm" data-act="expComp">Export to Excel</button>'
+      + '<button class="btn primary sm" data-act="nav" data-view="clients">Set up in Clients</button></div></div>';
+
+    var trackedClients=Object.keys(state.clients).filter(function(k){ return clientComplianceOn(state.clients[k]); });
+    if(!trackedClients.length){
+      return head + '<div class="card"><div class="empty"><h2>No compliance set up yet</h2>'
+        + '<p>Open a client, tick VAT, Corporate tax and/or Audit, and enter the first period to track. Due dates then appear here automatically.</p>'
+        + '<button class="btn primary" data-act="nav" data-view="clients">Go to Clients</button></div></div>';
+    }
+
+    var all=complianceItems(addDaysISO(today,400));
+    var t={ overdue:{n:0}, week:{n:0}, month:{n:0}, filed:{n:0} };
+    all.forEach(function(x){
+      if(x.status==="filed"){ if(x.rec && (x.rec.filedOn||"").slice(0,4)===String(yr)) t.filed.n++; return; }
+      if(x.overdue) t.overdue.n++; else if(x.days<=7) t.week.n++; else if(x.days<=30) t.month.n++;
+    });
+
+    var R=state.compRange, T=state.compType, C=state.compClient;
+    var rows=all.filter(function(x){
+      if(T!=="all" && x.type!==T) return false;
+      if(C && x.clientId!==C) return false;
+      if(R==="open") return x.status!=="filed" && x.days<=90;
+      if(R==="allopen") return x.status!=="filed";
+      if(R==="next12") return x.due>=today && x.days<=366;
+      if(/^y\d{4}$/.test(R)) return x.due.slice(0,4)===R.slice(1);
+      return true;
+    });
+    if(R==="allopen"||R==="open"){ /* overdue first is already true by due-date order */ }
+
+    function tile(cls,k,n,sub){ return '<div class="tile '+cls+'"><div class="k">'+esc(k)+'</div><div class="n mono">'+n+'</div><div class="amt plain">'+esc(sub)+'</div></div>'; }
+    var tiles='<div class="tiles">'
+      + tile("overdue","Overdue", t.overdue.n, "not filed, past due date")
+      + tile("toraise","Due in 7 days", t.week.n, "act now")
+      + tile("awaiting","Due in 8–30 days", t.month.n, "coming up")
+      + tile("received","Filed in "+yr, t.filed.n, "by filed date")
+      + '</div>';
+
+    function chip(v,l){ return '<button class="'+(T===v?"on":"")+'" data-act="compType" data-v="'+v+'">'+esc(l)+'</button>'; }
+    var clientOpts=[["","All clients"]].concat(trackedClients.sort(function(a,b){
+      return (state.clients[a].name||"").toLowerCase()<(state.clients[b].name||"").toLowerCase()?-1:1; })
+      .map(function(k){ return [k, state.clients[k].name]; }));
+    var rangeOpts=[["open","Open — overdue & next 90 days"],["allopen","All not yet filed"],["next12","Next 12 months (all)"],
+      ["y"+(yr-1),"Due in "+(yr-1)],["y"+yr,"Due in "+yr],["y"+(yr+1),"Due in "+(yr+1)]];
+    function sel(name,val,opts){ return '<select data-chg="'+name+'" aria-label="'+name+'">'+opts.map(function(o){
+      return '<option value="'+esc(o[0])+'"'+(o[0]===val?" selected":"")+'>'+esc(o[1])+'</option>'; }).join("")+'</select>'; }
+    var filters='<div class="filters"><div class="chips">'+chip("all","All")+chip("vat","VAT")+chip("ct","Corporate tax")+chip("audit","Audit")+'</div>'
+      + sel("compRange",R,rangeOpts) + sel("compClient",C,clientOpts) + '</div>';
+
+    var body = rows.length ? rows.map(compRow).join("")
+      : '<tr><td colspan="6"><div class="empty" style="padding:30px"><p>Nothing here for this filter'+(R==="open"?" — no open deadlines in the next 90 days.":".")+'</p></div></td></tr>';
+    var card='<div class="card"><div class="card-h"><h2>Deadlines</h2><span class="sub">'+rows.length+' item'+(rows.length===1?"":"s")
+      + ' · VAT due on day '+esc(num(state.settings.vatDueDay)||28)+' of the next month (next working day) · CT & audit '+esc(num(state.settings.ctMonths)||9)+' months after FY end</span></div>'
+      + '<div class="scroll"><table><thead><tr><th>Client</th><th>Obligation</th><th>Period</th><th>Due date</th><th>Status</th><th class="num"></th></tr></thead>'
+      + '<tbody>'+body+'</tbody></table></div></div>';
+    return head + tiles + filters + card;
+  }
+  function compRow(x){
+    var s=x.status;
+    function seg(v,l,cls){ return '<button class="'+(s===v?"on "+cls:"")+'" data-act="compSeg" data-id="'+esc(x.id)+'" data-to="'+v+'">'+(s===v?tickSvg():"")+esc(l)+'</button>'; }
+    var shifted = x.rawDue!==x.due ? '<div class="sub2">moved from '+esc(fmtDate(x.rawDue))+' (weekend/holiday)</div>' : '';
+    var extra = (x.rec && (x.rec.ref||x.rec.notes)) ? '<div class="sub2">'+esc([x.rec.ref?("Ref "+x.rec.ref):"", x.rec.notes||""].filter(Boolean).join(" · "))+'</div>' : '';
+    return '<tr>'
+      + '<td class="cli">'+esc(x.client.name)+(clientTRN(x.client)&&x.type==="vat"?'<div class="sub2 mono">TRN '+esc(clientTRN(x.client))+'</div>':'')+'</td>'
+      + '<td>'+esc(COMP_TYPES[x.type])+(x.type==="vat"?'<div class="sub2">'+(x.period==="monthly"?"Monthly":"Quarterly")+'</div>':'')+'</td>'
+      + '<td>'+esc(x.label)+extra+'</td>'
+      + '<td style="white-space:nowrap"><span class="mono">'+esc(fmtDate(x.due))+'</span>'+shifted+'<div style="margin-top:3px">'+dueText(x)+'</div></td>'
+      + '<td><div class="seg nowrap">'+seg("pending","Pending","s-pending")+seg("progress","In progress","s-progress")+seg("filed","Filed","s-received")+'</div></td>'
+      + '<td class="num"><button class="btn sm" data-act="compEdit" data-id="'+esc(x.id)+'">Details</button></td>'
+      + '</tr>';
+  }
+  function findComp(id){ return complianceItems(addDaysISO(todayISO(),800)).filter(function(x){ return x.id===id; })[0]||null; }
+  function setCompStatus(id,to){
+    var x=findComp(id); if(!x) return;
+    var rec=Object.assign({ id:id, clientId:x.clientId, type:x.type, periodEnd:x.periodEnd, filedOn:"", ref:"", notes:"" }, x.rec||{});
+    rec.status=to; rec.dueDate=x.due;
+    if(to==="filed"){ if(!rec.filedOn) rec.filedOn=todayISO(); } else rec.filedOn="";
+    rec.updatedAt=Date.now();
+    store.set("compliance", id, rec);
+  }
+  function openCompModal(id){
+    var x=findComp(id); if(!x) return;
+    var r=x.rec||{};
+    openModal({ title:COMP_TYPES[x.type]+" — "+x.client.name, okLabel:"Save",
+      body:'<p class="note"><b>'+esc(x.label)+'</b> · due '+esc(fmtDate(x.due))+'</p><div class="fgrid">'
+        + fldSel("status","Status", x.status, [["pending","Pending"],["progress","In progress"],["filed","Filed"]])
+        + fld("filedOn","Filed on", r.filedOn||"", 'type="date"', "set automatically when marked Filed")
+        + fld("ref","Reference / acknowledgement no.", r.ref||"", 'placeholder="e.g. FTA submission reference"', "", true)
+        + fldTa("notes","Notes", r.notes||"", "internal")
+        + '</div>',
+      onSave:function(form){
+        var fd=new FormData(form), st=fd.get("status");
+        var rec=Object.assign({ id:id, clientId:x.clientId, type:x.type, periodEnd:x.periodEnd }, r, {
+          status:st, dueDate:x.due, ref:(fd.get("ref")||"").trim(), notes:(fd.get("notes")||"").trim(),
+          filedOn: st==="filed" ? (fd.get("filedOn")||todayISO()) : "", updatedAt:Date.now() });
+        store.set("compliance", id, rec); closeModal(); toast("Saved");
+      }
+    });
+  }
+  function exportComplianceCSV(){
+    var rows=[["Client","Client TRN","Obligation","Frequency","Period","Period end","Due date","Status","Filed on","Reference","Notes","Days left"]];
+    complianceItems(addDaysISO(todayISO(),400)).forEach(function(x){
+      rows.push([x.client.name, clientTRN(x.client), COMP_TYPES[x.type], x.type==="vat"?(x.period==="monthly"?"Monthly":"Quarterly"):"Annual",
+        x.label, lastDayOf(x.periodEnd), x.due, COMP_STATUS[x.status]||x.status, (x.rec&&x.rec.filedOn)||"", (x.rec&&x.rec.ref)||"", (x.rec&&x.rec.notes)||"",
+        x.status==="filed"?"":x.days]);
+    });
+    return rows;
+  }
+
   /* ============ Render ============ */
   function render(){
     Array.prototype.forEach.call(document.querySelectorAll(".navbtn"), function(b){
@@ -660,6 +887,7 @@
     if(v==="dashboard") $app.innerHTML = viewDashboard();
     else if(v==="clients") $app.innerHTML = viewClients();
     else if(v==="assignments") $app.innerHTML = viewAssignments();
+    else if(v==="compliance") $app.innerHTML = viewCompliance();
     else if(v==="reports") $app.innerHTML = viewReports();
     else if(v==="settings"){ $app.innerHTML = viewSettings(); wireSettings(); }
   }
@@ -736,7 +964,15 @@
       + '<th>Status</th><th class="num"></th></tr></thead><tbody>'
       + tableRows + '</tbody></table></div></div>';
 
-    return head + monthbar + strip + headline + tiles + card;
+    var cs=compSummary(), banner="";
+    if(cs.overdue || cs.week){
+      banner='<div class="banner'+(cs.overdue?'':' calm')+'"><span><b>Compliance:</b> '
+        + (cs.overdue?'<b style="color:var(--s-overdue)">'+cs.overdue+' overdue</b>':'')
+        + (cs.overdue&&cs.week?' · ':'') + (cs.week?cs.week+' due within 7 days':'')
+        + (cs.month?' · '+cs.month+' more within 30 days':'') + '</span>'
+        + '<button class="btn sm" data-act="nav" data-view="compliance">Open tracker</button></div>';
+    }
+    return head + banner + monthbar + strip + headline + tiles + card;
   }
 
   function tile(cls,k,n,amtStr){
@@ -829,6 +1065,7 @@
         + '<td class="cli">'+esc(c.name)+ (c.contact?'<div class="sub2">'+esc(c.contact)+'</div>':'') +'</td>'
         + '<td>'+(c.email?esc(c.email):'<span class="muted">—</span>')+ (c.phone?'<div class="sub2">'+esc(c.phone)+'</div>':'') +'</td>'
         + '<td class="mono">'+(clientTRN(c)?esc(clientTRN(c)):'<span class="muted">—</span>')+'</td>'
+        + '<td>'+compTags(c)+'</td>'
         + '<td class="num">'+acount+'</td>'
         + '<td class="num"><div class="rowbtns">'
         + '<button class="btn sm" data-act="editClient" data-id="'+esc(id)+'">Edit</button>'
@@ -836,8 +1073,18 @@
         + '</div></td></tr>';
     }).join("");
     return head + '<div class="card"><div class="scroll"><table><thead><tr>'
-      + '<th>Client</th><th>Contact</th><th>TRN</th><th class="num">Assignments</th><th class="num"></th>'
+      + '<th>Client</th><th>Contact</th><th>TRN</th><th>Compliance</th><th class="num">Assignments</th><th class="num"></th>'
       + '</tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+  }
+
+  function compTags(c){
+    var t=[];
+    if(c.vat&&c.vat.on) t.push("VAT "+(c.vat.period==="monthly"?"monthly":"quarterly"));
+    if(c.ct&&c.ct.on) t.push("CT");
+    if(c.audit&&c.audit.on) t.push("Audit");
+    if(!t.length) return '<span class="muted">—</span>';
+    var fy = c.fyEnd && ((c.ct&&c.ct.on)||(c.audit&&c.audit.on)) ? '<div class="sub2">FY ends '+esc(monthShort(c.fyEnd).split(" ")[0])+'</div>' : '';
+    return '<div class="ctags">'+t.map(function(x){ return '<span class="ctag">'+esc(x)+'</span>'; }).join("")+'</div>'+fy;
   }
 
   /* ---- Assignments ---- */
@@ -970,7 +1217,7 @@
 
   /* ---- Settings ---- */
   var settingsTab = "profile";
-  var SET_TABS = [["profile","Company profile"],["format","Invoice format"],["data","Data & backup"]];
+  var SET_TABS = [["profile","Company profile"],["format","Invoice format"],["compliance","Compliance"],["data","Data & backup"]];
   function setFld(name,label,val,attrs,hint){
     return '<label class="fld">'+esc(label)+(hint?' <span class="hint">'+esc(hint)+'</span>':'')
       + '<input name="'+name+'" value="'+esc(val==null?"":val)+'" '+(attrs||"")+'></label>';
@@ -987,6 +1234,7 @@
     }).join("")+'</div>';
     var panel = settingsTab==="format" ? settingsFormatPanel(s)
               : settingsTab==="data" ? settingsDataPanel()
+              : settingsTab==="compliance" ? settingsCompliancePanel(s)
               : settingsProfilePanel(s);
     return '<div class="phead"><div><h1>Settings</h1><p>The invoice layout is fixed — only the details below are editable.</p></div></div>'
       + tabbar + panel;
@@ -1030,8 +1278,19 @@
       + '</div></form>';
   }
 
+  function settingsCompliancePanel(s){
+    return '<form id="compForm" class="card"><div class="modal-body">'
+      + '<div class="fgrid">'
+      + setFld("vatDueDay","VAT return due day", s.vatDueDay, 'type="number" min="1" max="31"', "day of the month after the period ends (FTA: 28)")
+      + setFld("ctMonths","Corporate tax & audit due", s.ctMonths, 'type="number" min="1" max="24"', "months after financial year end (UAE CT: 9)")
+      + '</div>'
+      + setTa("holidays","Public holidays", s.holidays, "one date per line, e.g. 2026-12-02 — a VAT due date falling on a holiday or a Saturday/Sunday moves to the next working day")
+      + '<div class="modal-foot" style="padding:0;border-top:0"><button type="submit" class="btn primary">Save compliance rules</button></div>'
+      + '</div></form>';
+  }
+
   function settingsDataPanel(){
-    var counts = Object.keys(state.clients).length+" clients · " + Object.keys(state.assignments).length+" assignments · " + Object.keys(state.invoices).length+" invoices";
+    var counts = Object.keys(state.clients).length+" clients · " + Object.keys(state.assignments).length+" assignments · " + Object.keys(state.invoices).length+" invoices · " + Object.keys(state.compliance).length+" compliance records";
     return '<div class="card"><div class="card-h"><h2>Data &amp; backup</h2><span class="sub">'+esc(counts)+'</span></div>'
       + '<div class="modal-body">'
       + '<p class="note">Excel exports are CSV files — double-click to open in Excel. The full backup is a JSON file you can restore here later.</p>'
@@ -1070,6 +1329,19 @@
         toast("Invoice format saved");
       });
     }
+    var cf=document.getElementById("compForm");
+    if(cf){
+      cf.addEventListener("submit", function(e){
+        e.preventDefault();
+        var fd=new FormData(cf);
+        store.set("settings", null, {
+          vatDueDay: Math.min(Math.max(parseInt(fd.get("vatDueDay"),10)||28,1),31),
+          ctMonths: Math.min(Math.max(parseInt(fd.get("ctMonths"),10)||9,1),24),
+          holidays: (fd.get("holidays")||"").trim()
+        });
+        toast("Compliance rules saved");
+      });
+    }
     var lf=document.getElementById("logoFile");
     if(lf){
       lf.addEventListener("change", function(){
@@ -1098,7 +1370,7 @@
           if(!data || typeof data!=="object"){ toast("Unrecognised backup file"); return; }
           confirmDialog({
             title:"Restore from backup?",
-            body:"This replaces your current clients, assignments, invoices and settings with the contents of <b>"+esc(file.name)+"</b>. This can’t be undone.",
+            body:"This replaces your current clients, assignments, invoices, compliance records and settings with the contents of <b>"+esc(file.name)+"</b>. This can’t be undone.",
             danger:true, okLabel:"Restore",
             onOk:function(){ doImport(data); }
           });
@@ -1110,8 +1382,9 @@
   }
 
   function doImport(data){
-    var cols=["clients","assignments","invoices"], writes=[];
+    var cols=["clients","assignments","invoices","compliance"], writes=[];
     cols.forEach(function(col){
+      if(col==="compliance" && !data.compliance) return; /* older backups: keep current tracker data */
       var incoming=data[col]||{};
       Object.keys(state[col]).forEach(function(id){ if(!incoming[id]) writes.push(["del",col,id,null]); });
       Object.keys(incoming).forEach(function(id){ writes.push(["set",col,id,incoming[id]]); });
@@ -1146,7 +1419,9 @@
   });
   document.addEventListener("change", function(e){
     var el=e.target.closest('[data-act="setmonth"]');
-    if(el && el.value){ state.selMonth=el.value; render(); }
+    if(el && el.value){ state.selMonth=el.value; render(); return; }
+    var ch=e.target.closest("[data-chg]");
+    if(ch){ state[ch.dataset.chg]=ch.value; render(); }
   });
 
   var handlers = {
@@ -1191,8 +1466,10 @@
       var id=el.dataset.id, c=state.clients[id];
       var n=Object.keys(state.assignments).filter(function(k){ return state.assignments[k].clientId===id; }).length;
       if(n){ toast("Remove this client’s "+n+" assignment"+(n===1?"":"s")+" first"); return; }
-      confirmDialog({ title:"Delete client?", body:"Delete <b>"+esc(c.name)+"</b>? Their past invoices stay in the ledger.", danger:true, okLabel:"Delete",
-        onOk:function(){ store.del("clients", id); toast("Client deleted"); } });
+      var compIds=Object.keys(state.compliance).filter(function(k){ return state.compliance[k].clientId===id; });
+      confirmDialog({ title:"Delete client?", body:"Delete <b>"+esc(c.name)+"</b>? Their past invoices stay in the ledger."
+          + (compIds.length?" Their "+compIds.length+" compliance record"+(compIds.length===1?"":"s")+" will be deleted.":""), danger:true, okLabel:"Delete",
+        onOk:function(){ compIds.forEach(function(k){ store.del("compliance", k); }); store.del("clients", id); toast("Client deleted"); } });
     },
     addAssign:function(){ if(!Object.keys(state.clients).length){ toast("Add a client first"); return; } openAssignModal(null); },
     editAssign:function(el){ openAssignModal(el.dataset.id); },
@@ -1223,6 +1500,10 @@
       if(!invs.length){ toast("Nothing to export — generate this month’s invoices first"); return; }
       exportInvoicesCSV(invs, "billing-"+state.selMonth+".csv");
     },
+    compType:function(el){ state.compType=el.dataset.v; render(); },
+    compSeg:function(el){ setCompStatus(el.dataset.id, el.dataset.to); },
+    compEdit:function(el){ openCompModal(el.dataset.id); },
+    expComp:function(){ saveFile("compliance-tracker-"+todayISO()+".csv", toCSV(exportComplianceCSV()), "text/csv"); },
     expPivotM:function(){ exportMonthlyPivotCSV(state.repFy); },
     expPivotC:function(){ exportClientPivotCSV(state.repFy); }
   };
@@ -1309,22 +1590,46 @@
         + fld("email","Email", c.email, 'type="email"')
         + fld("trn","Client TRN", (c.trn||c.gstin||""), 'placeholder="leave blank for “Unregistered”"')
         + fldTa("address","Billing address", c.address)
-        + '</div>',
+        + '</div>'
+        + compFormHTML(c),
       onSave:function(form){
         var fd=new FormData(form);
         var name=(fd.get("name")||"").trim();
         if(!name){ toast("Client name is required"); return; }
+        if(fd.get("vatOn") && !fd.get("vatFirstEnd")){ toast("Enter the VAT period end to start tracking from"); return; }
+        if((fd.get("ctOn")||fd.get("auditOn")) && !fd.get("fyEnd")){ toast("Enter the financial year end to start tracking from"); return; }
         var newId = id || ("c-"+uid());
         store.set("clients", newId, {
           id:newId, name:name,
           contact:(fd.get("contact")||"").trim(), phone:(fd.get("phone")||"").trim(),
           email:(fd.get("email")||"").trim(), trn:(fd.get("trn")||"").trim(),
           address:(fd.get("address")||"").trim(),
+          vat:{ on:!!fd.get("vatOn"), period:fd.get("vatPeriod")||"quarterly", firstEnd:fd.get("vatFirstEnd")||"" },
+          ct:{ on:!!fd.get("ctOn") }, audit:{ on:!!fd.get("auditOn") }, fyEnd:fd.get("fyEnd")||"",
           createdAt: (c.createdAt || Date.now())
         });
         closeModal(); toast(id?"Client updated":"Client added");
       }
     });
+  }
+
+  function compFormHTML(c){
+    var v=c.vat||{}, ct=c.ct||{}, au=c.audit||{};
+    return '<div class="csec"><h3>Compliance</h3>'
+      + '<p class="note">Due dates are worked out automatically and appear under <b>Compliance</b>.</p>'
+      + '<label class="fld checkline"><input type="checkbox" name="vatOn" '+(v.on?"checked":"")+'> VAT registered — track VAT returns</label>'
+      + '<div class="fgrid">'
+      + fldSel("vatPeriod","VAT return period", v.period||"quarterly", [["quarterly","Quarterly"],["monthly","Monthly"]])
+      + fld("vatFirstEnd","First tax period end to track", v.firstEnd||"", 'type="month"', "e.g. Mar 2026 for Jan–Mar; later periods follow every 3 (or 1) months")
+      + '</div>'
+      + '<div style="border-top:1px solid var(--line);margin:2px 0"></div>'
+      + '<div class="rowbtns" style="justify-content:flex-start;gap:18px">'
+      + '<label class="fld checkline"><input type="checkbox" name="ctOn" '+(ct.on?"checked":"")+'> Corporate tax return</label>'
+      + '<label class="fld checkline"><input type="checkbox" name="auditOn" '+(au.on?"checked":"")+'> Annual audit</label>'
+      + '</div>'
+      + '<div class="fgrid">'
+      + fld("fyEnd","First financial year end to track", c.fyEnd||"", 'type="month"', "e.g. Dec 2025; due "+(num(state.settings.ctMonths)||9)+" months later, then yearly")
+      + '</div></div>';
   }
 
   function openAssignModal(id){
@@ -1686,7 +1991,7 @@
   }
   function exportBackup(){
     var payload={ _app:"Billing Book", _exportedAt:new Date().toISOString(),
-      clients:state.clients, assignments:state.assignments, invoices:state.invoices, settings:state.settings };
+      clients:state.clients, assignments:state.assignments, invoices:state.invoices, compliance:state.compliance, settings:state.settings };
     saveFile("billing-book-backup-"+todayISO()+".json", JSON.stringify(payload,null,2), "application/json");
   }
 
@@ -1762,7 +2067,8 @@
       ["Invoices", invoiceRows],
       ["Line Items", lineRows],
       ["Customers", custRows],
-      ["Assignments", asgnRows]
+      ["Assignments", asgnRows],
+      ["Compliance", exportComplianceCSV()]
     ];
   }
 
@@ -1850,7 +2156,7 @@
       return '<p class="note">This works only when you open <b>billing-book.html</b> directly in <b>Microsoft Edge</b> or <b>Chrome</b> (not inside the Claude page, and not in some other browsers).</p>';
     }
     if(master.linked){
-      return '<p class="note">Linked. The workbook (Invoices, Line Items, Customers, Assignments sheets) is rewritten a moment after any change — OneDrive then uploads it to SharePoint.'
+      return '<p class="note">Linked. The workbook (Invoices, Line Items, Customers, Assignments, Compliance sheets) is rewritten a moment after any change — OneDrive then uploads it to SharePoint.'
         + (master.lastSync ? ' Last written '+esc(timeAgo(master.lastSync))+'.' : '') + '</p>'
         + '<div class="rowbtns" style="justify-content:flex-start">'
         + '<button class="btn sm" data-act="masterSync">Sync now</button>'
@@ -1862,7 +2168,7 @@
         + '<button class="btn sm primary" data-act="masterReconnect">Reconnect</button>'
         + '<button class="btn sm danger" data-act="masterUnlink">Forget it</button></div>';
     }
-    return '<p class="note">Pick (or create) an .xlsx file inside your OneDrive-synced SharePoint folder. The app keeps 4 sheets up to date automatically — Invoices, Line Items, Customers, Assignments — and OneDrive syncs it to SharePoint.</p>'
+    return '<p class="note">Pick (or create) an .xlsx file inside your OneDrive-synced SharePoint folder. The app keeps 5 sheets up to date automatically — Invoices, Line Items, Customers, Assignments, Compliance — and OneDrive syncs it to SharePoint.</p>'
       + '<button class="btn sm primary" data-act="masterLink">Link master file</button>';
   }
 
