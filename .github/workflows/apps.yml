@@ -41,6 +41,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - uses: gradle/actions/setup-gradle@v5   # caches Gradle downloads between builds
       - run: npm ci
       - run: npm run prepare-www
       - run: npx cap sync android
@@ -64,6 +65,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease bundleRelease \
+            -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.repository.max.retries=8 \
             -PappVersionCode=$((1000 + ${{ github.run_number }})) -PappVersionName=$APP_VERSION
           mkdir -p ../out
           cp app/build/outputs/apk/release/*.apk ../out/APRA-Billing-Book-Android.apk
