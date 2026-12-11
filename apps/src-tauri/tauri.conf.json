@@ -30,8 +30,8 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "msi", "dmg", "app"],
-    "publisher": "APRA & Associates LLP",
-    "copyright": "© APRA & Associates LLP",
+    "publisher": "APRA and Associates LLP",
+    "copyright": "© APRA and Associates LLP",
     "category": "Business",
     "shortDescription": "Billing, invoicing and compliance tracker",
     "longDescription": "APRA Billing Book — clients, recurring assignments, UAE VAT tax invoices, receivables and VAT / corporate tax / audit deadlines, shared live with the team.",
