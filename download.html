@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Download APRA Billing Book</title>
+<link rel="icon" href="app-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@600&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{ --paper:#f7f6f2; --surface:#fffdf8; --ink:#23211c; --mute:#6b6659; --line:#e4dfd0; --accent:#1f6f5c; --accent-soft:#e3efe9; }
+  @media (prefers-color-scheme: dark){ :root{ --paper:#1a1917; --surface:#232120; --ink:#ece7db; --mute:#a49c8b; --line:#38352f; --accent:#54c0a4; --accent-soft:#1e332d; } }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 "Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+    padding:40px 18px calc(40px + env(safe-area-inset-bottom)); }
+  main{ max-width:760px; margin:0 auto; }
+  header{ display:flex; align-items:center; gap:16px; margin-bottom:8px; }
+  header img{ width:64px; height:64px; border-radius:14px; }
+  h1{ font-family:"Spectral",Georgia,serif; font-weight:600; font-size:30px; margin:0; line-height:1.15; }
+  .lead{ color:var(--mute); margin:6px 0 28px; }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px; display:flex; flex-direction:column; gap:8px; }
+  .card.mine{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
+  .card h2{ font-size:17px; margin:0; }
+  .card p{ margin:0; color:var(--mute); font-size:13px; }
+  .btn{ display:inline-block; text-align:center; text-decoration:none; background:var(--accent); color:#fff; font-weight:600;
+    border-radius:9px; padding:10px 14px; margin-top:auto; }
+  @media (prefers-color-scheme: dark){ .btn{ color:#10221d; } }
+  .alt{ font-size:12.5px; color:var(--mute); }
+  .alt a, .foot a{ color:var(--accent); }
+  .tag{ font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); }
+  .foot{ margin-top:30px; font-size:13px; color:var(--mute); border-top:1px solid var(--line); padding-top:18px; }
+  .foot ul{ padding-left:18px; margin:8px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="app-icon.png" alt="">
+    <div><h1>APRA Billing Book</h1></div>
+  </header>
+  <p class="lead">Clients, invoices, receivables and VAT / corporate tax deadlines — the same book, live for the whole team. Sign in with your Billing Book email and password.</p>
+
+  <div class="grid">
+    <section class="card" data-os="android">
+      <span class="tag" hidden>Your device</span>
+      <h2>Android</h2>
+      <p>Phones and tablets, Android 8 or newer.</p>
+      <a class="btn" data-file="APRA-Billing-Book-Android.apk">Download APK</a>
+      <span class="alt">First install: allow your browser to “install unknown apps” when Android asks.</span>
+    </section>
+    <section class="card" data-os="windows">
+      <span class="tag" hidden>Your device</span>
+      <h2>Windows</h2>
+      <p>Windows 10 and 11.</p>
+      <a class="btn" data-file="APRA-Billing-Book-Windows-Setup.exe">Download for Windows</a>
+      <span class="alt">Or the <a data-file="APRA-Billing-Book-Windows.msi">MSI installer</a> for IT-managed PCs. If “Windows protected your PC” appears: More info → Run anyway.</span>
+    </section>
+    <section class="card" data-os="mac">
+      <span class="tag" hidden>Your device</span>
+      <h2>macOS</h2>
+      <p>macOS 11 or newer, Intel and Apple silicon.</p>
+      <a class="btn" data-file="APRA-Billing-Book-macOS.dmg">Download for Mac</a>
+      <span class="alt">Drag the app to Applications. First time: right-click it → Open.</span>
+    </section>
+    <section class="card" data-os="web">
+      <span class="tag" hidden>Your device</span>
+      <h2>iPhone, iPad and any browser</h2>
+      <p>Use the web app — it works in Safari and Chrome. On iPhone/iPad: Share → Add to Home Screen.</p>
+      <a class="btn" href="billing-book.html">Open the web app</a>
+    </section>
+  </div>
+
+  <div class="foot">
+    <ul>
+      <li>Every download is the newest version — the apps are rebuilt automatically whenever the Billing Book changes.</li>
+      <li>All versions, release notes and the Google Play bundle (.aab): <a id="allReleases">GitHub releases</a>.</li>
+      <li>Your data lives in the firm’s secure database, not on the device — signing in on a new device shows the same book.</li>
+    </ul>
+  </div>
+</main>
+<script>
+  (function(){
+    var REPO = "https://github.com/mjbadkul-coder/billing-dashboard";
+    document.querySelectorAll("[data-file]").forEach(function(a){ a.href = REPO + "/releases/latest/download/" + a.getAttribute("data-file"); });
+    document.getElementById("allReleases").href = REPO + "/releases";
+    var ua = navigator.userAgent || "", os = "web";
+    if (/Android/i.test(ua)) os = "android";
+    else if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) os = "web";
+    else if (/Windows/i.test(ua)) os = "windows";
+    else if (/Macintosh|Mac OS X/i.test(ua)) os = "mac";
+    var card = document.querySelector('.card[data-os="' + os + '"]');
+    if (card) { card.classList.add("mine"); card.querySelector(".tag").hidden = false; card.parentNode.insertBefore(card, card.parentNode.firstChild); }
+  })();
+</script>
+</body>
+</html>

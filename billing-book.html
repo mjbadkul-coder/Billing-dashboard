@@ -360,6 +360,19 @@
      The publishable (anon) key is meant to be public; access is enforced by the database's
      row-level security (see supabase/migrations). Never put the secret / service_role key here. ---- */
   var CLOUD = { url:"https://uneqhlmxlqbrtquhtgzz.supabase.co", key:"sb_publishable__rREupItHRrJCwRl_JvPKQ_Yl21ahTX" };
+  /* The public web address of this app: password-reset links from the phone and desktop apps open here. */
+  var WEB_URL = "https://billing-dashboard-mu.vercel.app/billing-book.html";
+
+  /* ---- Running inside the APRA Billing Book app (see apps/)? In a normal browser both stay null
+     and everything below behaves exactly as on the website. ---- */
+  var NATIVE = (function(){
+    var o = { cap:null, tauri:null, plugins:{} };
+    try{ if(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) o.cap = window.Capacitor; }catch(e){}
+    try{ if(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) o.tauri = window.__TAURI__; }catch(e){}
+    o.any = !!(o.cap || o.tauri);
+    o.plugin = function(name){ return o.plugins[name] || (o.plugins[name] = o.cap.registerPlugin(name)); };
+    return o;
+  })();
   var APP_TITLE = document.title || "Billing Book";
   var FREQ = { monthly:"Monthly", quarterly:"Quarterly", annually:"Annually", onetime:"One-time" };
   var FREQ_PER_YEAR = { monthly:12, quarterly:4, annually:1, onetime:0 };
@@ -651,9 +664,9 @@
         e.preventDefault();
         var email=f.email.value.trim();
         if(!email){ f.email.focus(); toast("Type your email first"); return; }
-        if(!/^https?:/.test(location.protocol)){ toast("Use the web version to reset your password"); return; }
-        self.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin+location.pathname }).then(function(r){
-          toast(r.error ? r.error.message : "If that email is on the team, a reset link is on its way.");
+        var back = (NATIVE.any || !/^https?:/.test(location.protocol)) ? WEB_URL : location.origin+location.pathname;
+        self.sb.auth.resetPasswordForEmail(email, { redirectTo: back }).then(function(r){
+          toast(r.error ? r.error.message : "If that email is on the team, a reset link is on its way"+(NATIVE.any?" — open it, set the new password there, then sign in here.":"."));
         });
       };
     },
@@ -2154,17 +2167,29 @@
     document.getElementById("print-area").innerHTML = invs.map(invoiceBlockHTML).join("");
     document.body.classList.add("printing");
     document.title = printTitleFor(invs);
+    if(NATIVE.any){ nativePrint(); return; }
     maybePrintTip();
     try{ window.print(); }
     catch(e){ toast("Printing isn’t available here — open the app in a browser tab to print or save as PDF"); }
     setTimeout(function(){ document.body.classList.remove("printing"); restorePrintTitle(); }, 800);
   }
   window.addEventListener("afterprint", function(){ document.body.classList.remove("printing"); restorePrintTitle(); });
+  /* In the apps there is no browser print button: Android uses the system print service, the desktop
+     app asks its window to print. Both print what the @media print rules show (#print-area). The
+     "printing" class only matters for printing, so it can stay on until the job is handed over. */
+  function nativePrint(){
+    var done=function(){ document.body.classList.remove("printing"); restorePrintTitle(); };
+    var job = NATIVE.cap ? NATIVE.plugin("Printer").printWebView({ name: document.title })
+                         : NATIVE.tauri.core.invoke("print_page");
+    Promise.resolve(job).then(function(){ if(NATIVE.cap) done(); })
+      .catch(function(e){ done(); toast("Couldn’t open printing — "+(e && e.message || e)); });
+  }
 
   /* ============ CSV / backup export ============ */
   function csvCell(v){ if(v==null) v=""; v=String(v); return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
   function toCSV(rows){ return "﻿" + rows.map(function(r){ return r.map(csvCell).join(","); }).join("\r\n"); }
   function saveFile(filename, text, mime){
+    if(NATIVE.any){ nativeSave(filename, text); return; }
     var p = (window.claude && window.claude.use) ? window.claude.use("downloads") : Promise.resolve(null);
     Promise.resolve(p).then(function(dl){
       if(dl && dl.save){
@@ -2174,6 +2199,19 @@
       }
       blobSave(filename, text, mime);
     }).catch(function(){ blobSave(filename, text, mime); });
+  }
+  /* Apps can't "download": the phone opens its share sheet (Files, Drive, email, WhatsApp…),
+     the desktop app shows a normal Save dialog. */
+  function nativeSave(filename, text){
+    if(NATIVE.cap){
+      NATIVE.plugin("Filesystem").writeFile({ path:filename, data:text, directory:"CACHE", encoding:"utf8" })
+        .then(function(r){ return NATIVE.plugin("Share").share({ title:filename, files:[r.uri], dialogTitle:"Save or send "+filename }); })
+        .catch(function(e){ var m=String(e && e.message || e); if(!/cancel/i.test(m)) toast("Couldn’t share "+filename+" — "+m); });
+      return;
+    }
+    NATIVE.tauri.core.invoke("save_text_file", { filename:filename, contents:text })
+      .then(function(path){ if(path) toast("Saved "+path); })
+      .catch(function(e){ toast("Couldn’t save "+filename+" — "+(e && e.message || e)); });
   }
   function blobSave(fname, text, mime){
     try{

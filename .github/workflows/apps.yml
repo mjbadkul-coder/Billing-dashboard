@@ -1,0 +1,156 @@
+name: Build apps
+
+# Builds the APRA Billing Book apps from billing-book.html whenever the website or the app
+# wrappers change on main, and publishes them as the latest GitHub Release. Fixed file names mean
+# these links always give the newest version:
+#   https://github.com/<owner>/<repo>/releases/latest/download/APRA-Billing-Book-Android.apk
+#   https://github.com/<owner>/<repo>/releases/latest/download/APRA-Billing-Book-Windows-Setup.exe
+#   https://github.com/<owner>/<repo>/releases/latest/download/APRA-Billing-Book-macOS.dmg
+on:
+  push:
+    branches: [main]
+    paths: ["billing-book.html", "apps/**", ".github/workflows/apps.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_VERSION: 1.1.${{ github.run_number }}
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  android:
+    name: Android (APK + AAB)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run prepare-www
+      - run: npx cap sync android
+      - name: Release signing key (from repository secrets, if set)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "Signing with the permanent release key"
+          else
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret — the APK is signed with a temporary key (fine for testing; updates need an uninstall first, and the AAB can't go to Google Play)."
+          fi
+      - name: Build APK and AAB
+        working-directory: apps/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease bundleRelease \
+            -PappVersionCode=$((1000 + ${{ github.run_number }})) -PappVersionName=$APP_VERSION
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/*.apk ../out/APRA-Billing-Book-Android.apk
+          cp app/build/outputs/bundle/release/*.aab ../out/APRA-Billing-Book-Android.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: apps/out/*
+          if-no-files-found: error
+
+  desktop:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows (EXE + MSI)
+            os: windows-latest
+            args: --bundles nsis,msi
+            rust_targets: ""
+          - name: macOS (DMG, Intel + Apple silicon)
+            os: macos-latest
+            args: --target universal-apple-darwin --bundles dmg
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: apps
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/src-tauri -> target
+      - run: npm ci
+      - run: npm run prepare-www
+      - name: Set app version
+        run: node -e "const f='src-tauri/tauri.conf.json',fs=require('fs');const c=JSON.parse(fs.readFileSync(f));c.version=process.env.APP_VERSION;fs.writeFileSync(f,JSON.stringify(c,null,2))"
+      - run: npx tauri build ${{ matrix.args }}
+      - name: Collect installers
+        run: |
+          mkdir -p out
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp src-tauri/target/release/bundle/nsis/*.exe out/APRA-Billing-Book-Windows-Setup.exe
+            cp src-tauri/target/release/bundle/msi/*.msi out/APRA-Billing-Book-Windows.msi
+          else
+            cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/APRA-Billing-Book-macOS.dmg
+          fi
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os }}
+          path: apps/out/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [android, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          gh release create "apps-v$APP_VERSION" dist/* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "APRA Billing Book $APP_VERSION" \
+            --notes "Built automatically from $GITHUB_SHA.
+
+          | Platform | Download |
+          |---|---|
+          | Android phone / tablet | **APRA-Billing-Book-Android.apk** (install directly) |
+          | Google Play upload | APRA-Billing-Book-Android.aab |
+          | Windows 10 / 11 | **APRA-Billing-Book-Windows-Setup.exe** (or the .msi for IT-managed installs) |
+          | macOS 11+ (Intel and Apple silicon) | **APRA-Billing-Book-macOS.dmg** |
+
+          Sign in with your Billing Book email and password. The apps are not code-signed: Windows may show *Windows protected your PC* → More info → Run anyway; on a Mac, right-click the app → Open the first time."

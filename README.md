@@ -1,84 +1,108 @@
-# Tatva Billing Book
+# APRA Billing Book
 
-A simple billing / invoicing tracker for a UAE professional-services firm.
-Keep clients, recurring assignments, and a month-by-month invoice ledger;
-raise VAT tax invoices in a fixed format and track them from **Pending → Raised → Received**.
+A billing / invoicing and compliance tracker for a UAE professional-services firm: clients, recurring
+assignments, a month-by-month invoice ledger, UAE VAT tax invoices tracked **Pending → Raised →
+Received**, receivables ageing, and VAT / corporate tax / audit deadlines — shared live by the team.
 
-It is a **single self-contained HTML file** — no build step, no dependencies,
-no server. `billing-book.html` is the whole application.
+## Download the apps
+
+**Download page:** https://billing-dashboard-mu.vercel.app/download.html
+(picks the right download for the device it's opened on)
+
+| Platform | Direct link (always the newest version) |
+|---|---|
+| Android | [APRA-Billing-Book-Android.apk](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Billing-Book-Android.apk) |
+| Windows 10 / 11 | [APRA-Billing-Book-Windows-Setup.exe](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Billing-Book-Windows-Setup.exe) · [.msi](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Billing-Book-Windows.msi) |
+| macOS 11+ (Intel + Apple silicon) | [APRA-Billing-Book-macOS.dmg](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Billing-Book-macOS.dmg) |
+| Google Play upload | [APRA-Billing-Book-Android.aab](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Billing-Book-Android.aab) |
+| iPhone / iPad, any browser | Web app: https://billing-dashboard-mu.vercel.app (Safari → Share → Add to Home Screen) |
+
+All releases: https://github.com/mjbadkul-coder/billing-dashboard/releases
+
+The apps aren't code-signed yet: Windows may say *Windows protected your PC* (More info → Run
+anyway); on a Mac, right-click the app → Open the first time; Android asks once to allow installing
+apps from the browser.
+
+## How it fits together
+
+```
+billing-book.html          the whole app (HTML/CSS/JS, no framework, no build) — the website
+  ├─ Vercel                serves it at billing-dashboard-mu.vercel.app (every push to main)
+  ├─ Supabase              database, sign-in, live updates (supabase/migrations)
+  └─ apps/                 native wrappers around the same file
+       ├─ android/         Capacitor 9 → APK + AAB          (app id com.aprafirm.billingbook)
+       ├─ src-tauri/       Tauri 2 → Windows EXE/MSI, macOS DMG
+       └─ scripts/prepare-www.mjs   copies billing-book.html into apps/www for both
+```
+
+Change only `billing-book.html`: Vercel updates the website, and **.github/workflows/apps.yml**
+rebuilds every app and publishes a new GitHub Release (`apps-v1.1.N`), so the download links above
+always give the newest version (about 15 minutes after a push).
+
+Inside the apps the page behaves exactly like the website, except where a browser feature doesn't
+exist: exports (CSV / JSON backup) open the phone's share sheet or a Save dialog on desktop, invoice
+printing uses the system print dialog (Save as PDF works there too), and "Forgot password?" sends a
+link that opens the website. The OneDrive "Live master billing file" needs Chrome or Edge and is
+only offered there.
 
 ## Team database (Supabase)
 
-When `CLOUD.url` and `CLOUD.key` near the top of the script in `billing-book.html` are filled in
-(the Supabase **Project URL** and **publishable / anon** key), the web version on Vercel and the
-desktop app ask for a sign-in and keep everything in one shared, live Supabase database instead of
-the OneDrive file. Colleagues' changes appear without reloading.
+`CLOUD.url` / `CLOUD.key` near the top of the script in `billing-book.html` hold the Supabase
+**Project URL** and **publishable** key (public by design). Every copy — website and apps — asks for
+a sign-in and keeps everything in one shared, live database.
 
 - **Tables:** `supabase/migrations/` creates `records` (every client, assignment, invoice,
   compliance item and the settings, one row each) and `team_members` (who may see the data).
   Row-level security lets only signed-in people listed in `team_members` read or change anything.
-- **Adding a colleague:** in Supabase, Authentication → Users → *Add user* (email + password,
-  auto-confirm), then add the same email to the `team_members` table (Table Editor).
-- **Sign-ups:** turn off *Allow new users to sign up* under Authentication → Sign In / Providers, so
-  accounts exist only when an admin creates them.
-- **Moving data in:** sign in, then Settings → Data & backup → **Restore from backup** with a JSON
-  backup from the Claude copy or the OneDrive data file.
+  The Supabase GitHub integration applies new migrations when they reach `main`.
+- **Adding a colleague:** Supabase → Authentication → Users → *Add user* → *Create new user*
+  (email + password, auto-confirm), and add the same email to `team_members`.
+- **Sign-ups:** keep *Allow new users to sign up* off (Authentication → Sign In / Providers).
+- **Moving data in:** Settings → Data & backup → **Restore from backup** with a JSON backup.
 - Never put the secret / `service_role` key in this repository — it is public.
 
-## Run it — desktop app (recommended)
+## Building the apps yourself
 
-**Download:** https://github.com/mjbadkul-coder/billing-dashboard/releases/latest
+Automatic builds need nothing on your computer. To build locally:
 
-- **Windows:** download `Billing-Book-win-x64-Setup.exe` and double-click it. It installs in a
-  few seconds and adds *Billing Book* to the Start menu and desktop. Windows may show
-  "Windows protected your PC" because the app isn't code-signed — click **More info → Run anyway**.
-- **Mac:** download the `.dmg`, drag *Billing Book* into Applications; the first time,
-  right-click it → **Open** (unsigned app).
+**Common:** Node.js 24+, then `cd apps && npm ci`.
 
-That's all. On first start the app creates its database file automatically at
-`OneDrive\Billing Book\Billing Book Data.json` (or in Documents if OneDrive isn't found) and
-saves every change into it — no browser, no links, no Claude, no reconnecting. To update, download
-and run the newest installer; your data file is never touched.
+**Android APK / AAB** — Android Studio (or JDK 21 + Android SDK):
+```
+cd apps
+npm run android:apk      # → android/app/build/outputs/apk/release/app-release.apk
+npm run android:aab      # → android/app/build/outputs/bundle/release/app-release.aab
+npm run android:open     # open the project in Android Studio
+```
 
-**Bringing data over from the Claude copy:** there, Settings → Data & backup → **Download full
-backup (JSON)**; in the desktop app, Settings → Data & backup → **Restore from backup** and pick
-that file.
+**Windows installer** — on Windows with Rust (https://rustup.rs) and the
+"Desktop development with C++" build tools: `cd apps && npm run desktop:build`
+→ `src-tauri/target/release/bundle/nsis/*.exe` and `msi/*.msi`.
 
-The installers are built automatically by GitHub Actions (`.github/workflows/desktop.yml`) every
-time the app changes on `main`; the desktop wrapper lives in `desktop/`.
+**macOS DMG** — on a Mac with Xcode command-line tools and Rust:
+`cd apps && npm run prepare-www && npx tauri build --target universal-apple-darwin --bundles dmg`
+(first `rustup target add aarch64-apple-darwin x86_64-apple-darwin`).
 
-## Run it in a browser (alternative)
+**Icons and splash screens** come from `apps/assets/`; after changing them run `npm run icons`.
 
-Use **Microsoft Edge or Google Chrome on a computer**. Open `billing-book.html` (double-click it from
-your OneDrive folder), click **Create data file** and save `Billing Book Data.json` in OneDrive. From
-then on every change is written into that file; after a browser restart you may need to click
-**Reconnect** once.
+### Permanent Android signing key (one-time setup)
 
-### Where the data is
+Until it is set, CI signs the APK with a temporary key: it installs fine, but installing a newer
+build over an older one needs an uninstall first, and Google Play won't accept the AAB. To fix it
+for good, create a key once (keep the file and passwords safe — they can't be recovered):
+```
+keytool -genkeypair -v -keystore apra-billing-book.jks -storetype PKCS12 -alias apra-billing-book \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+then in GitHub → Settings → Secrets and variables → Actions add `ANDROID_KEYSTORE_BASE64`
+(the file, base64-encoded: `base64 -w0 apra-billing-book.jks`), `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` (`apra-billing-book`) and `ANDROID_KEY_PASSWORD`.
 
-All data — clients, assignments, invoices, compliance records, settings — is in that one
-`Billing Book Data.json` file in your OneDrive. Nothing is stored on GitHub (the repo holds
-only the code, and it is public) and nothing is sent to any server. The browser also keeps a
-working copy so a short disconnection loses nothing.
+### iPhone / iPad app (later)
 
-### Sharing with a partner
-
-Share the OneDrive/SharePoint folder with them. They install the desktop app, then Settings →
-Data & backup → **Open another data file** (browser: **Open existing data file**) and pick the
-shared file. Before every save the app checks whether
-someone else saved in the meantime; if so it loads their version and lays only your own changes
-on top, and it re-reads the file every 15 seconds, so you see each other's updates. Suited to a
-few people taking turns, not many typing at the same moment.
-
-### Backups
-
-The data file is already in OneDrive (which keeps version history). For an extra snapshot use
-Settings → Data & backup → **Download full backup (JSON)**.
-
-### Other browsers and phones
-
-Safari, Firefox and phones can't write to a file; there the app keeps data only in that browser.
-Use the desktop app (or Edge/Chrome on a computer).
+Not built yet. It needs an Apple Developer account (US$99/year) and is distributed through
+TestFlight or the App Store, not a download link. When ready: `cd apps && npm i -E @capacitor/ios@9.2.0
+&& npx cap add ios`, then build and sign in Xcode on a Mac. Until then the web app works on iPhone/iPad.
 
 ## What it does
 
@@ -106,18 +130,6 @@ Use the desktop app (or Edge/Chrome on a computer).
 The printed invoice follows a fixed UAE **TAX INVOICE** layout; only the data is
 editable, pulled from the company profile, the client record, and the invoice's
 line items.
-
-## Tech notes
-
-- Vanilla JavaScript, no framework. All HTML/CSS/JS is inline in the one file.
-- The only external resource is Google Fonts, loaded via `<link>`.
-- Light/dark aware; responsive.
-- Desktop app: Electron wrapper in `desktop/` (`main.js` keeps the data file path and does the
-  file I/O; `preload.js` exposes only `window.desktop.{info,read,stat,write,chooseOpen,chooseSave,showInFolder}`).
-  Run locally with `cd desktop && npm install && npm start`.
-- Storage, in order: desktop app → its data file; a Claude Artifact uses its `db` capability; standalone in Edge/Chrome the
-  user-chosen JSON data file is the database (File System Access API; handle kept in IndexedDB),
-  with `localStorage` as a working copy; other browsers use `localStorage` only.
 
 ## License
 

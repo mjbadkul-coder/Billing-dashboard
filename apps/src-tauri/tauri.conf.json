@@ -1,0 +1,53 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "APRA Billing Book",
+  "version": "1.0.0",
+  "identifier": "com.aprafirm.billingbook",
+  "build": {
+    "frontendDist": "../www",
+    "beforeBuildCommand": "",
+    "beforeDevCommand": ""
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "APRA Billing Book",
+        "width": 1280,
+        "height": 840,
+        "minWidth": 380,
+        "minHeight": 560,
+        "center": true,
+        "resizable": true,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi", "dmg", "app"],
+    "publisher": "APRA & Associates LLP",
+    "copyright": "© APRA & Associates LLP",
+    "category": "Business",
+    "shortDescription": "Billing, invoicing and compliance tracker",
+    "longDescription": "APRA Billing Book — clients, recurring assignments, UAE VAT tax invoices, receivables and VAT / corporate tax / audit deadlines, shared live with the team.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": { "installMode": "currentUser" },
+      "webviewInstallMode": { "type": "downloadBootstrapper" }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
+  }
+}
