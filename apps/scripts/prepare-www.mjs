@@ -20,9 +20,10 @@ rmSync(www, { recursive: true, force: true });
 mkdirSync(www, { recursive: true });
 
 let html = readFileSync(site, "utf8");
-const marker = "<script>\n(function(){";
-if (!html.includes(marker)) { console.error("Could not find the app script in billing-book.html"); process.exit(1); }
-html = html.replace(marker, '<script src="capacitor.js"></script>\n<script src="supabase.js"></script>\n' + marker);
+// The app's own script starts with "<script>" + newline + "(function(){" (CRLF on Windows checkouts).
+const marker = /<script>(\r?\n)\(function\(\)\{/;
+if (!marker.test(html)) { console.error("Could not find the app script in billing-book.html"); process.exit(1); }
+html = html.replace(marker, (m, nl) => '<script src="capacitor.js"></script>' + nl + '<script src="supabase.js"></script>' + nl + m);
 
 writeFileSync(join(www, "index.html"), html);
 copyFileSync(nm("@capacitor/core/dist/capacitor.js"), join(www, "capacitor.js"));
