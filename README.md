@@ -7,6 +7,24 @@ raise VAT tax invoices in a fixed format and track them from **Pending → Raise
 It is a **single self-contained HTML file** — no build step, no dependencies,
 no server. `billing-book.html` is the whole application.
 
+## Team database (Supabase)
+
+When `CLOUD.url` and `CLOUD.key` near the top of the script in `billing-book.html` are filled in
+(the Supabase **Project URL** and **publishable / anon** key), the web version on Vercel and the
+desktop app ask for a sign-in and keep everything in one shared, live Supabase database instead of
+the OneDrive file. Colleagues' changes appear without reloading.
+
+- **Tables:** `supabase/migrations/` creates `records` (every client, assignment, invoice,
+  compliance item and the settings, one row each) and `team_members` (who may see the data).
+  Row-level security lets only signed-in people listed in `team_members` read or change anything.
+- **Adding a colleague:** in Supabase, Authentication → Users → *Add user* (email + password,
+  auto-confirm), then add the same email to the `team_members` table (Table Editor).
+- **Sign-ups:** turn off *Allow new users to sign up* under Authentication → Sign In / Providers, so
+  accounts exist only when an admin creates them.
+- **Moving data in:** sign in, then Settings → Data & backup → **Restore from backup** with a JSON
+  backup from the Claude copy or the OneDrive data file.
+- Never put the secret / `service_role` key in this repository — it is public.
+
 ## Run it — desktop app (recommended)
 
 **Download:** https://github.com/mjbadkul-coder/billing-dashboard/releases/latest

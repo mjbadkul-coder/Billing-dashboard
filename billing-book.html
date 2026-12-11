@@ -355,6 +355,11 @@
   "use strict";
 
   var LS_KEY = "billing-book-v1";
+  /* ---- Team database (Supabase). With both filled in, the web and desktop copies sign the
+     user in and keep everything in one shared, live database instead of a file.
+     The publishable (anon) key is meant to be public; access is enforced by the database's
+     row-level security (see supabase/migrations). Never put the secret / service_role key here. ---- */
+  var CLOUD = { url:"", key:"" };
   var APP_TITLE = document.title || "Billing Book";
   var FREQ = { monthly:"Monthly", quarterly:"Quarterly", annually:"Annually", onetime:"One-time" };
   var FREQ_PER_YEAR = { monthly:12, quarterly:4, annually:1, onetime:0 };
@@ -452,11 +457,232 @@
   var $app = document.getElementById("app");
   var $syncTag = document.getElementById("syncTag");
 
+  /* ============ Team database (Supabase) ============
+     Presents the same small interface the store already uses for the Claude-hosted copy
+     (collection(col).onSnapshot, doc("col/id").set / delete / onSnapshot), backed by one
+     Postgres table `records (col, id, data)`. All rows are loaded after sign-in, then kept
+     current through Realtime; a full reload runs whenever the live channel (re)connects. */
+  var CLOUD_COLS = ["clients","assignments","invoices","compliance","settings"];
+  var cloud = {
+    enabled: !!(CLOUD.url && CLOUD.key) && !(window.claude && window.claude.use),
+    sb:null, email:"", cache:{}, loaded:false, listeners:[], channel:null, overlay:null,
+    _lib:function(){
+      if(window.supabase && window.supabase.createClient) return Promise.resolve(window.supabase);
+      return new Promise(function(res, rej){
+        var s=document.createElement("script");
+        s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js";
+        s.onload=function(){ (window.supabase && window.supabase.createClient) ? res(window.supabase) : rej(new Error("library missing")); };
+        s.onerror=function(){ rej(new Error("Couldn’t reach the database service — check the internet connection.")); };
+        document.head.appendChild(s);
+      });
+    },
+    /* resolves with the db interface once someone on the team is signed in and data is loaded */
+    start:function(){
+      var self=this;
+      CLOUD_COLS.forEach(function(c){ self.cache[c]={}; });
+      return new Promise(function(resolve){
+        self._resolve=resolve;
+        self._boot();
+      });
+    },
+    _boot:function(){
+      var self=this;
+      self._showLogin("", true);
+      self._lib().then(function(lib){
+        if(!self.sb){
+          self.sb=lib.createClient(CLOUD.url, CLOUD.key, { auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:true } });
+          self.sb.auth.onAuthStateChange(function(ev, session){
+            if(ev==="PASSWORD_RECOVERY"){ self._showNewPassword(); }
+            else if(ev==="SIGNED_OUT"){ location.reload(); }
+          });
+        }
+        return self.sb.auth.getSession();
+      }).then(function(r){
+        var session=r && r.data && r.data.session;
+        if(session && !self._recovering) return self._afterSignIn(session.user);
+        if(!self._recovering) self._showLogin("");
+      }).catch(function(e){
+        self._showLogin(String(e && e.message || e), false, true);
+      });
+    },
+    _afterSignIn:function(user){
+      var self=this;
+      self.email=(user && user.email) || "";
+      self._busy("Loading your book…");
+      return self.sb.from("team_members").select("email").limit(1).then(function(r){
+        if(r.error) throw r.error;
+        if(!r.data || !r.data.length){
+          self._showLogin("", false, false, true);
+          return;
+        }
+        return self._loadAll().then(function(){
+          self._live();
+          self._hideOverlay();
+          if(self._resolve){ var f=self._resolve; self._resolve=null; f(self._api()); }
+        });
+      }).catch(function(e){
+        self._showLogin("Couldn’t load the data: "+(e && e.message || e), false, true);
+      });
+    },
+    _loadAll:function(){
+      var self=this, fresh={}, page=1000;
+      CLOUD_COLS.forEach(function(c){ fresh[c]={}; });
+      function chunk(from){
+        return self.sb.from("records").select("col,id,data").order("col").order("id").range(from, from+page-1).then(function(r){
+          if(r.error) throw r.error;
+          (r.data||[]).forEach(function(row){ if(fresh[row.col]) fresh[row.col][row.id]=row.data; });
+          if((r.data||[]).length===page) return chunk(from+page);
+        });
+      }
+      return chunk(0).then(function(){
+        self.cache=fresh; self.loaded=true;
+        CLOUD_COLS.forEach(function(c){ self._emit(c); });
+      });
+    },
+    _live:function(){
+      var self=this;
+      if(self.channel) return;
+      var first=true;
+      self.channel=self.sb.channel("records-live")
+        .on("postgres_changes", { event:"*", schema:"public", table:"records" }, function(p){
+          var row = p.eventType==="DELETE" ? p.old : p["new"];
+          if(!row || !self.cache[row.col]) return;
+          var m=Object.assign({}, self.cache[row.col]);
+          if(p.eventType==="DELETE") delete m[row.id]; else m[row.id]=row.data;
+          self.cache[row.col]=m; self._emit(row.col);
+        })
+        .subscribe(function(status){
+          if(status==="SUBSCRIBED"){ if(!first) self._loadAll().catch(function(){}); first=false; }
+        });
+      document.addEventListener("visibilitychange", function(){
+        if(!document.hidden && self.loaded) self._loadAll().catch(function(){});
+      });
+    },
+    _emit:function(col){
+      var self=this, map=self.cache[col]||{};
+      self.listeners.forEach(function(l){
+        if(l.col!==col) return;
+        if(l.id){
+          var d=map[l.id];
+          l.cb({ id:l.id, exists:!!d, data:function(){ return d; } });
+        } else {
+          l.cb({ docs:Object.keys(map).map(function(id){ var d=map[id]; return { id:id, exists:true, data:function(){ return d; } }; }) });
+        }
+      });
+    },
+    _api:function(){
+      var self=this;
+      function check(r){ if(r.error) throw r.error; }
+      return {
+        collection:function(col){
+          return { onSnapshot:function(cb){ var l={col:col, cb:cb}; self.listeners.push(l); if(self.loaded) self._emit(col); } };
+        },
+        doc:function(path){
+          var p=path.split("/"), col=p[0], id=p.slice(1).join("/");
+          return {
+            onSnapshot:function(cb){ self.listeners.push({col:col, id:id, cb:cb}); if(self.loaded) self._emit(col); },
+            set:function(obj){
+              self.cache[col]=Object.assign({}, self.cache[col]); self.cache[col][id]=obj;
+              return self.sb.from("records").upsert({ col:col, id:id, data:obj }).then(check);
+            },
+            "delete":function(){
+              self.cache[col]=Object.assign({}, self.cache[col]); delete self.cache[col][id];
+              return self.sb.from("records").delete().eq("col", col).eq("id", id).then(check);
+            }
+          };
+        }
+      };
+    },
+    signOut:function(){
+      if(!this.sb) return;
+      this.sb.auth.signOut().then(function(){ location.reload(); });
+    },
+    /* ---- sign-in screen ---- */
+    _frame:function(inner){
+      if(!this.overlay){
+        this.overlay=document.createElement("div");
+        this.overlay.className="overlay";
+        this.overlay.style.cssText="align-items:center;background:var(--paper);z-index:80";
+        document.body.appendChild(this.overlay);
+      }
+      this.overlay.innerHTML='<div class="modal" style="max-width:400px" role="dialog" aria-labelledby="cloudTitle">'+inner+'</div>';
+      return this.overlay;
+    },
+    _hideOverlay:function(){ if(this.overlay){ this.overlay.remove(); this.overlay=null; } },
+    _busy:function(msg){
+      this._frame('<div class="modal-body" style="align-items:center;padding:34px 18px"><h2 id="cloudTitle" style="font-size:19px">'+esc(APP_TITLE)+'</h2><p class="note">'+esc(msg)+'</p></div>');
+    },
+    _showLogin:function(err, loading, retry, notMember){
+      var self=this;
+      if(loading){ self._busy("Connecting…"); return; }
+      if(retry){
+        var o=self._frame('<div class="modal-head"><h2 id="cloudTitle">'+esc(APP_TITLE)+'</h2></div>'
+          + '<div class="modal-body"><p class="note" style="color:var(--s-overdue)">'+esc(err)+'</p></div>'
+          + '<div class="modal-foot"><button class="btn primary" id="cloudRetry">Try again</button></div>');
+        o.querySelector("#cloudRetry").onclick=function(){ self._boot(); };
+        return;
+      }
+      if(notMember){
+        var o2=self._frame('<div class="modal-head"><h2 id="cloudTitle">Not on the team yet</h2></div>'
+          + '<div class="modal-body"><p class="note"><b>'+esc(self.email)+'</b> signed in, but it isn’t on this firm’s team list, so no records are shown. Ask an admin to add this email in Supabase (table <span class="mono">team_members</span>).</p></div>'
+          + '<div class="modal-foot"><button class="btn" id="cloudOut">Sign out</button></div>');
+        o2.querySelector("#cloudOut").onclick=function(){ self.signOut(); };
+        return;
+      }
+      var o3=self._frame('<form id="cloudForm"><div class="modal-head"><h2 id="cloudTitle">Sign in to '+esc(APP_TITLE)+'</h2></div>'
+        + '<div class="modal-body">'
+        + (err?'<p class="note" style="color:var(--s-overdue)">'+esc(err)+'</p>':'')
+        + '<label class="fld">Email<input name="email" type="email" autocomplete="username" required></label>'
+        + '<label class="fld">Password<input name="password" type="password" autocomplete="current-password" required></label>'
+        + '<p class="note">Accounts are created by the firm’s admin. <a href="#" id="cloudForgot">Forgot password?</a></p>'
+        + '</div><div class="modal-foot"><button type="submit" class="btn primary">Sign in</button></div></form>');
+      var f=o3.querySelector("#cloudForm");
+      f.email.focus();
+      f.onsubmit=function(e){
+        e.preventDefault();
+        var email=f.email.value.trim(), pw=f.password.value;
+        var b=f.querySelector("button[type=submit]"); b.disabled=true; b.textContent="Signing in…";
+        self.sb.auth.signInWithPassword({ email:email, password:pw }).then(function(r){
+          if(r.error){ self._showLogin(r.error.message==="Invalid login credentials" ? "Wrong email or password." : r.error.message); return; }
+          return self._afterSignIn(r.data.user);
+        });
+      };
+      o3.querySelector("#cloudForgot").onclick=function(e){
+        e.preventDefault();
+        var email=f.email.value.trim();
+        if(!email){ f.email.focus(); toast("Type your email first"); return; }
+        if(!/^https?:/.test(location.protocol)){ toast("Use the web version to reset your password"); return; }
+        self.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin+location.pathname }).then(function(r){
+          toast(r.error ? r.error.message : "If that email is on the team, a reset link is on its way.");
+        });
+      };
+    },
+    _showNewPassword:function(){
+      var self=this; self._recovering=true;
+      var o=self._frame('<form id="cloudPw"><div class="modal-head"><h2 id="cloudTitle">Choose a new password</h2></div>'
+        + '<div class="modal-body"><label class="fld">New password<input name="pw" type="password" minlength="8" autocomplete="new-password" required></label></div>'
+        + '<div class="modal-foot"><button type="submit" class="btn primary">Save password</button></div></form>');
+      var f=o.querySelector("#cloudPw");
+      f.onsubmit=function(e){
+        e.preventDefault();
+        self.sb.auth.updateUser({ password:f.pw.value }).then(function(r){
+          if(r.error){ toast(r.error.message); return; }
+          self._recovering=false; toast("Password saved");
+          return self.sb.auth.getUser().then(function(u){ return self._afterSignIn(u.data.user); });
+        });
+      };
+    }
+  };
+
   /* ============ Store (db or localStorage) ============ */
   var store = {
     mode:"local", db:null,
     init:function(){
       var self=this;
+      if(cloud.enabled){
+        cloud.start().then(function(db){ self.mode="db"; self.db=db; self.subscribe(); setSync("db"); });
+        return;
+      }
       var p = (window.claude && window.claude.use) ? window.claude.use("db") : Promise.resolve(null);
       Promise.resolve(p).then(function(db){
         if(db){ self.mode="db"; self.db=db; self.subscribe(); setSync("db"); }
@@ -523,7 +749,7 @@
     }
   };
   function setSync(mode){
-    if(mode==="db"){ $syncTag.className="synced"; $syncTag.innerHTML='<i></i><span>Synced to your account</span>'; }
+    if(mode==="db"){ $syncTag.className="synced"; $syncTag.innerHTML='<i></i><span>'+(cloud.enabled?'Team database · '+esc(cloud.email):'Synced to your account')+'</span>'; }
     else { $syncTag.className="synced local"; $syncTag.innerHTML='<i></i><span>Saved on this device</span>'; }
   }
   function markReady(){ if(!state.ready){ state.ready=true; } scheduleRender(); }
@@ -1451,6 +1677,7 @@
         okLabel:"Choose file", onOk:function(){ datafile.open(); } });
     },
     dfReconnect:function(){ datafile.reconnect(); },
+    cloudSignOut:function(){ cloud.signOut(); },
     dfShow:function(){ if(DESKTOP) DESKTOP.showInFolder(); },
     dfDisconnect:function(){ confirmDialog({ title:"Disconnect data file?", body:"The file stays in your OneDrive untouched; this browser just stops saving into it.", okLabel:"Disconnect", onOk:function(){ datafile.disconnect(); } }); },
     masterReconnect:function(){ master.reconnect(); },
@@ -2414,6 +2641,8 @@
     }
   };
   function datafileStatusHTML(){
+    if(store.mode==="db" && cloud.enabled) return '<p class="note">Everything is saved live to your team’s Supabase database, and changes by colleagues appear here automatically. Signed in as <b>'+esc(cloud.email)+'</b>.</p>'
+      + '<div class="rowbtns" style="justify-content:flex-start"><button class="btn sm" data-act="cloudSignOut">Sign out</button></div>';
     if(store.mode==="db") return '<p class="note">You are using the Claude-hosted copy; its data is saved to your Claude account. Use “Download full backup (JSON)” above to move it into the desktop app.</p>';
     if(datafile.desktop){
       return '<p class="note">Everything is saved automatically to:<br><b class="mono" style="word-break:break-all">'+esc(datafile.path||"…")+'</b><br>'
@@ -2454,7 +2683,7 @@
     return "";
   }
   function updateSyncTag(){
-    if(store.mode==="db"){ $syncTag.className="synced"; $syncTag.innerHTML='<i></i><span>Synced to your account</span>'; return; }
+    if(store.mode==="db"){ setSync("db"); return; }
     if(datafile.linked){ $syncTag.className="synced"; $syncTag.innerHTML='<i></i><span>Saved to '+esc(datafile.name)+'</span>'; return; }
     if(datafile.needsReconnect){ $syncTag.className="synced local"; $syncTag.innerHTML='<i></i><span>Data file needs reconnect</span>'; return; }
     $syncTag.className="synced local"; $syncTag.innerHTML='<i></i><span>Saved in this browser only</span>';
