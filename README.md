@@ -61,6 +61,22 @@ a sign-in and keeps everything in one shared, live database.
 - **Moving data in:** Settings → Data & backup → **Restore from backup** with a JSON backup.
 - Never put the secret / `service_role` key in this repository — it is public.
 
+## Voice and Tasks
+
+- **Tasks tab:** to-dos with who added them and when, due date, assignee, linked client, and
+  mark-as-done (records who completed it and when). Names come from `team_members.name`.
+- **Speak button** (bottom-right, and on the Tasks tab): say e.g. *"Add client Sehaz Pro Traders,
+  contact Rakesh. Monthly accounting and VAT filing 2,500 dirhams from January. Task for Anuj:
+  collect their trade licence by Friday."* The words are shown, sent to the `voice-command` Edge
+  Function (`supabase/functions/`), where Claude turns them into clients / assignments / tasks.
+  Everything is shown for checking and editing before **Save all**.
+- Speech-to-text uses the browser's own recognition (Chrome, Edge, Safari). In the Android,
+  Windows and Mac apps, and in Firefox, the box takes the keyboard's dictation instead
+  (keyboard mic on Android, Windows key + H, Fn twice on a Mac).
+- **Setup (one-time):** Supabase → Edge Functions → Secrets → add `ANTHROPIC_API_KEY` (from
+  console.anthropic.com). Optional `ANTHROPIC_MODEL` (default `claude-haiku-5-5`).
+  The function only answers signed-in team members.
+
 ## Building the apps yourself
 
 Automatic builds need nothing on your computer. To build locally:

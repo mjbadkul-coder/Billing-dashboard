@@ -449,6 +449,13 @@
     }
   },
 
+  // Edge Functions deployed with the project. voice-command checks the caller's sign-in and
+  // team membership itself (it accepts the new publishable/secret API keys), so the gateway's
+  // legacy JWT check is off.
+  "functions": {
+    "voice-command": { "verify_jwt": false }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.
