@@ -1553,7 +1553,11 @@
   var SpeechRec = NATIVE.any ? null : (window.SpeechRecognition || window.webkitSpeechRecognition || null);
   var asst = { open:false, msgs:[], busy:false, el:null, rec:null, listening:false };
 
-  function assistantAvailable(){ return !!(cloud.enabled && cloud.sb && store.mode==="db" && state.ready); }
+  /* Off for now: the firm talks to Claude directly (Supabase connector + "Billing Book assistant" skill),
+     which needs no API key. To switch the in-app assistant on: add the ANTHROPIC_API_KEY secret in
+     Supabase, then set this to true. */
+  var ASSISTANT_IN_APP = false;
+  function assistantAvailable(){ return !!(ASSISTANT_IN_APP && cloud.enabled && cloud.sb && store.mode==="db" && state.ready); }
   function syncFab(){
     var ok=assistantAvailable(), f=document.getElementById("asstFab"), rb=document.getElementById("asstRail");
     if(rb) rb.hidden=!ok;
