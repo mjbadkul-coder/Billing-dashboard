@@ -71,6 +71,9 @@
   .navbtn:hover{ background:var(--surface-2); color:var(--ink); }
   .navbtn.active{ background:var(--accent-soft); color:var(--accent); font-weight:600; }
   .navbtn .dot{ width:6px; height:6px; border-radius:50%; background:currentColor; opacity:.55; flex:none; }
+  .navbtn.signout{ margin-top:6px; border-top:1px solid var(--line); border-radius:0 0 8px 8px; padding-top:12px; }
+  .navbtn.signout svg{ width:14px; height:14px; flex:none; margin-left:-2px; }
+  .navbtn.signout:hover{ color:var(--s-overdue); background:var(--s-overdue-bg); }
   .rail .spacer{ flex:1; }
   .railtools{ display:flex; gap:4px; align-items:center; padding:2px 6px; }
   .railtools button{ border:1px solid var(--line); background:var(--surface); color:var(--ink-faint); border-radius:7px;
@@ -91,6 +94,7 @@
     .brand b{ font-size:15px; }
     .rail .spacer, .rail .synced{ display:none; }
     .navbtn{ white-space:nowrap; }
+    .navbtn.signout{ margin-top:0; border-top:0; border-left:1px solid var(--line); border-radius:8px; padding-top:7px; }
     .main{ padding:22px 16px 72px; }
   }
 
@@ -335,6 +339,9 @@
     <button class="navbtn" data-act="nav" data-view="compliance"><span class="dot"></span>Compliance</button>
     <button class="navbtn" data-act="nav" data-view="reports"><span class="dot"></span>Reports</button>
     <button class="navbtn" data-act="nav" data-view="settings"><span class="dot"></span>Settings</button>
+    <button class="navbtn signout" data-act="cloudSignOut" id="signOutBtn" hidden title="Sign out">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Sign out
+    </button>
     <div class="spacer"></div>
     <div class="railtools">
       <button data-act="theme" id="themeBtn" aria-label="Toggle light or dark">
@@ -762,6 +769,7 @@
     }
   };
   function setSync(mode){
+    var so=document.getElementById("signOutBtn"); if(so) so.hidden = !(mode==="db" && cloud.enabled);
     if(mode==="db"){ $syncTag.className="synced"; $syncTag.innerHTML='<i></i><span>'+(cloud.enabled?'Team database · '+esc(cloud.email):'Synced to your account')+'</span>'; }
     else { $syncTag.className="synced local"; $syncTag.innerHTML='<i></i><span>Saved on this device</span>'; }
   }
