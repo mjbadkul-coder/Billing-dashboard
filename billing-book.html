@@ -1443,7 +1443,7 @@
     var filters='<div class="filters"><div class="chips">'+chip("open","Open")+chip("done","Done")+chip("all","All")+'</div>'
       + sel("taskWho",W,whoOpts,"Assigned to") + sel("taskClient",C,cliOpts,"Client") + '</div>';
     if(!all.length){
-      return head + '<div class="card"><div class="empty"><h2>No tasks yet</h2><p>Tap <b>Speak</b> and say something like “Task for Anuj: file the Q4 VAT return for Sehaz Pro Traders by 28 January”, or add one by typing.</p>'
+      return head + '<div class="card"><div class="empty"><h2>No tasks yet</h2><p>Add one here, or ask Claude — e.g. “Task for Anuj: file the Q4 VAT return for Sehaz Pro Traders by 28 January”.</p>'
         + '<button class="btn primary" data-act="addTask">Add task</button></div></div>';
     }
     var rows = list.length ? list.map(function(t){
@@ -1503,7 +1503,10 @@
   var MIC_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+MIC_PATH+'</svg>';
   var MIC_SVG_SM='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px">'+MIC_PATH+'</svg>';
   var SpeechRec = NATIVE.any ? null : (window.SpeechRecognition || window.webkitSpeechRecognition || null);
-  function voiceAvailable(){ return !!(cloud.enabled && cloud.sb && store.mode==="db" && state.ready); }
+  /* In-app voice is switched off: the firm uses Claude (Billing Book assistant + Supabase connector) instead.
+     Set to true to bring back the Speak button; it then needs the ANTHROPIC_API_KEY secret in Supabase. */
+  var VOICE_IN_APP = false;
+  function voiceAvailable(){ return !!(VOICE_IN_APP && cloud.enabled && cloud.sb && store.mode==="db" && state.ready); }
   function syncFab(){
     var f=document.getElementById("voiceFab"), want=voiceAvailable();
     if(want && !f){
