@@ -209,14 +209,58 @@
   .mic.live{ background:var(--s-overdue); animation:micpulse 1.2s ease-in-out infinite; }
   @keyframes micpulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(160,58,45,.45); } 50%{ box-shadow:0 0 0 12px rgba(160,58,45,0); } }
   @media (prefers-reduced-motion: reduce){ .mic.live{ animation:none; } }
-  .vtop{ display:flex; gap:14px; align-items:center; }
-  .vstatus{ font-size:13px; color:var(--ink-mute); }
-  .vlist{ display:flex; flex-direction:column; gap:10px; }
-  .vcard{ border:1px solid var(--line); border-radius:10px; padding:12px 12px 4px; background:var(--surface); }
-  .vcard-h{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
-  .vkind{ font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); }
-  .vcard.bad{ border-color:var(--s-overdue); }
-  .vnote{ font-size:12.5px; color:var(--s-pending); background:var(--s-pending-bg); border-radius:8px; padding:8px 10px; }
+  .mic.sm{ width:40px; height:40px; }
+  .mic.sm svg{ width:19px; height:19px; }
+  .navbtn.asstbtn{ color:var(--accent); font-weight:600; margin-top:6px; }
+  .navbtn.asstbtn svg{ width:15px; height:15px; flex:none; margin-left:-2px; }
+  .navbtn.asstbtn:hover{ background:var(--accent-soft); color:var(--accent); }
+  .asst{ position:fixed; top:0; right:0; bottom:0; width:min(430px,100vw); z-index:60; background:var(--surface);
+    border-left:1px solid var(--line); box-shadow:-18px 0 40px -24px rgba(0,0,0,.35); display:flex; flex-direction:column;
+    transform:translateX(105%); transition:transform .22s ease; visibility:hidden;
+    padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+  .asst.on{ transform:none; visibility:visible; }
+  @media (prefers-reduced-motion: reduce){ .asst{ transition:none; } }
+  @media print{ .asst{ display:none !important; } }
+  .ahead{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 14px 12px 16px; border-bottom:1px solid var(--line); }
+  .atitle{ display:flex; align-items:center; gap:10px; }
+  .atitle svg{ width:22px; height:22px; color:var(--accent); flex:none; }
+  .atitle b{ display:block; font-family:"Spectral",Georgia,serif; font-size:17px; }
+  .atitle span{ display:block; font-size:11.5px; color:var(--ink-faint); }
+  .amsgs{ flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:12px; background:var(--paper); }
+  .amsg{ display:flex; }
+  .amsg.me{ justify-content:flex-end; }
+  .abub{ max-width:88%; padding:10px 13px; border-radius:14px; font-size:13.5px; line-height:1.5; background:var(--surface); border:1px solid var(--line); overflow-wrap:anywhere; }
+  .amsg.me .abub{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); border-bottom-right-radius:4px; }
+  .amsg.ai .abub{ border-bottom-left-radius:4px; }
+  .amsg.err .abub{ border-color:var(--s-overdue); background:var(--s-overdue-bg); }
+  .abub p{ margin:0 0 6px; } .abub p:last-child{ margin-bottom:0; }
+  .abub ul{ margin:2px 0 6px; padding-left:18px; } .abub li{ margin:2px 0; }
+  .achanges{ margin-top:8px; border-top:1px solid var(--line); padding-top:8px; display:flex; flex-direction:column; gap:4px; }
+  .achg{ font-size:12px; color:var(--ink-mute); display:flex; gap:6px; align-items:flex-start; }
+  .achg span{ color:var(--s-received); flex:none; } .achg span svg{ width:13px; height:13px; }
+  .achg b{ color:var(--s-received); white-space:nowrap; }
+  .athink{ display:flex; gap:4px; padding:13px 14px; }
+  .athink i{ width:6px; height:6px; border-radius:50%; background:var(--ink-faint); animation:athink 1s infinite ease-in-out; }
+  .athink i:nth-child(2){ animation-delay:.15s; } .athink i:nth-child(3){ animation-delay:.3s; }
+  @keyframes athink{ 0%,80%,100%{ opacity:.25; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }
+  .aempty{ margin:auto 0; text-align:center; color:var(--ink-mute); font-size:13.5px; padding:10px 6px; }
+  .aempty p{ margin:6px 0; }
+  .aicon svg{ width:34px; height:34px; color:var(--accent); }
+  .asugg{ display:flex; flex-direction:column; gap:6px; margin-top:14px; }
+  .asugg button{ text-align:left; border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:10px;
+    padding:9px 12px; font:inherit; font-size:13px; cursor:pointer; }
+  .asugg button:hover{ border-color:var(--accent); color:var(--accent); }
+  .afoot{ border-top:1px solid var(--line); padding:10px 12px 12px; background:var(--surface); }
+  .ahint{ font-size:11.5px; color:var(--ink-faint); min-height:0; margin:0 2px 6px; }
+  .ahint:empty{ display:none; }
+  .arow{ display:flex; align-items:flex-end; gap:8px; }
+  .arow textarea{ flex:1; resize:none; border:1px solid var(--line-strong); border-radius:12px; padding:10px 12px; font:inherit; font-size:14px;
+    background:var(--paper); color:var(--ink); max-height:140px; min-height:40px; line-height:1.4; }
+  .arow textarea:focus{ outline:2px solid var(--accent-soft); border-color:var(--accent); }
+  .asend{ width:40px; height:40px; padding:0; display:grid; place-items:center; border-radius:50%; flex:none; }
+  .asend svg{ width:18px; height:18px; }
+  body.asst-open .fab{ display:none; }
+  @media (min-width:1100px){ body.asst-open .main{ padding-right:450px; } }
 
   .seg{ display:inline-flex; border:1px solid var(--line-strong); border-radius:7px; overflow:hidden; }
   .seg button{ border:0; background:var(--surface); color:var(--ink-faint); font-size:11px; font-weight:600; padding:6px 10px; cursor:pointer;
@@ -379,6 +423,9 @@
     <button class="navbtn" data-act="nav" data-view="tasks"><span class="dot"></span>Tasks</button>
     <button class="navbtn" data-act="nav" data-view="reports"><span class="dot"></span>Reports</button>
     <button class="navbtn" data-act="nav" data-view="settings"><span class="dot"></span>Settings</button>
+    <button class="navbtn asstbtn" data-act="assistant" id="asstRail" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Assistant
+    </button>
     <button class="navbtn signout" data-act="cloudSignOut" id="signOutBtn" hidden title="Sign out">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Sign out
     </button>
@@ -1433,7 +1480,7 @@
     var openN=all.filter(function(t){ return !t.done; }).length;
     var overN=all.filter(function(t){ return !t.done && t.dueDate && t.dueDate<today; }).length;
     var head='<div class="phead"><div><h1>Tasks</h1><p>'+openN+' open'+(overN?' · <b style="color:var(--s-overdue)">'+overN+' overdue</b>':'')+' · each task shows who added it and when.</p></div>'
-      + '<div class="rowbtns">'+(voiceAvailable()?'<button class="btn" data-act="voice">'+MIC_SVG_SM+' Speak</button>':'')
+      + '<div class="rowbtns">'+(assistantAvailable()?'<button class="btn" data-act="assistant">Ask assistant</button>':'')
       + '<button class="btn primary" data-act="addTask">Add task</button></div></div>';
     function chip(v,l){ return '<button class="'+(F===v?"on":"")+'" data-act="taskFilter" data-v="'+v+'">'+esc(l)+'</button>'; }
     function sel(name,val,opts,label){ return '<select data-chg="'+name+'" aria-label="'+esc(label)+'">'+opts.map(function(o){
@@ -1494,252 +1541,184 @@
     });
   }
 
-  /* ============ Voice ============
-     Speech → text happens on the device (the browser's own speech recognition, or the phone /
-     computer's keyboard dictation inside the apps). The text goes to the `voice-command` Edge
-     Function, where Claude turns it into clients, assignments and tasks. Everything is shown
-     here for checking and editing; nothing is saved until "Save all". */
+  /* ============ Billing Book assistant ============
+     A chat panel (button in the menu, or bottom-right). You speak or type; the `assistant` Edge
+     Function lets Claude answer from a snapshot of the book and add / update clients, assignments
+     and tasks as the signed-in person. It has no way to delete anything — that stays on the screens. */
   var MIC_PATH='<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0"/><path d="M12 18v3"/>';
   var MIC_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+MIC_PATH+'</svg>';
-  var MIC_SVG_SM='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px">'+MIC_PATH+'</svg>';
+  var SPARK_PATH='<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>';
+  var SPARK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+SPARK_PATH+'</svg>';
+  var SEND_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>';
   var SpeechRec = NATIVE.any ? null : (window.SpeechRecognition || window.webkitSpeechRecognition || null);
-  /* In-app voice is switched off: the firm uses Claude (Billing Book assistant + Supabase connector) instead.
-     Set to true to bring back the Speak button; it then needs the ANTHROPIC_API_KEY secret in Supabase. */
-  var VOICE_IN_APP = false;
-  function voiceAvailable(){ return !!(VOICE_IN_APP && cloud.enabled && cloud.sb && store.mode==="db" && state.ready); }
+  var asst = { open:false, msgs:[], busy:false, el:null, rec:null, listening:false };
+
+  function assistantAvailable(){ return !!(cloud.enabled && cloud.sb && store.mode==="db" && state.ready); }
   function syncFab(){
-    var f=document.getElementById("voiceFab"), want=voiceAvailable();
-    if(want && !f){
-      f=document.createElement("button"); f.id="voiceFab"; f.className="fab"; f.setAttribute("data-act","voice");
-      f.setAttribute("aria-label","Speak to add clients, assignments or tasks");
-      f.innerHTML=MIC_SVG+'<span>Speak</span>'; document.body.appendChild(f);
-    } else if(!want && f){ f.remove(); }
+    var ok=assistantAvailable(), f=document.getElementById("asstFab"), rb=document.getElementById("asstRail");
+    if(rb) rb.hidden=!ok;
+    if(ok && !f){
+      f=document.createElement("button"); f.id="asstFab"; f.className="fab"; f.setAttribute("data-act","assistant");
+      f.setAttribute("aria-label","Open the Billing Book assistant");
+      f.innerHTML=SPARK_SVG+'<span>Assistant</span>'; document.body.appendChild(f);
+    } else if(!ok && f){ f.remove(); }
+    if(f) f.hidden=asst.open;
   }
   function dictationHint(){
     var ua=navigator.userAgent||"";
-    if(/Android/i.test(ua)) return "Tap in the box below, then the microphone on your keyboard, and speak.";
-    if(/iPhone|iPad/i.test(ua)) return "Tap in the box below, then the microphone on your keyboard, and speak.";
-    if(/Windows/i.test(ua)) return "Click in the box below, press the Windows key + H, and speak.";
-    if(/Macintosh/i.test(ua)) return "Click in the box below, press the Fn (globe) key twice, and speak.";
-    return "Type or dictate into the box below.";
-  }
-  function voiceErrorText(r){
-    var ctx=r.error && r.error.context;
-    if(ctx && typeof ctx.json==="function"){
-      return ctx.json().then(function(b){ return (b && b.error) || r.error.message; }).catch(function(){ return r.error.message; });
-    }
-    return Promise.resolve(r.error && r.error.message || "Something went wrong");
+    if(/Android|iPhone|iPad/i.test(ua)) return "To speak, tap the box and use the microphone on your keyboard.";
+    if(/Windows/i.test(ua)) return "To speak, click the box and press Windows key + H.";
+    if(/Macintosh/i.test(ua)) return "To speak, click the box and press the Fn (globe) key twice.";
+    return "";
   }
 
-  function openVoice(){
-    if(!voiceAvailable()){ toast("Voice works when you’re signed in to the team database."); return; }
-    var rec=null, listening=false, said="", items=[], note="";
-    openModal({
-      title:"Speak to the Billing Book", wide:true, okLabel:"Save all",
-      body:'<div class="vtop">'
-        + (SpeechRec?'<button type="button" class="mic" id="vMic" aria-label="Start speaking">'+MIC_SVG+'</button>':'')
-        + '<div class="vstatus" id="vStatus">'+esc(SpeechRec?"Tap the microphone and speak. Tap it again when you’re done.":dictationHint())+'</div></div>'
-        + '<label class="fld full">What you said <span class="hint">correct anything before continuing</span>'
-        + '<textarea name="vtext" id="vText" rows="3" placeholder="e.g. Add client Sehaz Pro Traders, contact Rakesh, phone 050 123 4567. Monthly accounting and VAT filing, 2,500 dirhams from January. Task for Anuj: collect their trade licence by Friday."></textarea></label>'
-        + '<div class="rowbtns" style="justify-content:flex-start;align-items:center"><button type="button" class="btn" id="vGo">Understand</button><span class="sub2" id="vBusy"></span></div>'
-        + '<div class="vlist" id="vList"></div>',
-      onMount:function(form){
-        var mic=form.querySelector("#vMic"), status=form.querySelector("#vStatus"), box=form.querySelector("#vText"),
-            go=form.querySelector("#vGo"), busy=form.querySelector("#vBusy"), list=form.querySelector("#vList");
-        function setStatus(t){ status.textContent=t; }
-        function stop(){ if(rec){ try{ rec.stop(); }catch(e){} } }
-        if(mic){
-          mic.addEventListener("click", function(){
-            if(listening){ stop(); return; }
-            rec=new SpeechRec(); rec.lang="en-IN"; rec.continuous=true; rec.interimResults=true;
-            said = box.value ? box.value.replace(/\s*$/," ") : "";
-            rec.onresult=function(ev){
-              var fin="", interim="";
-              for(var i=ev.resultIndex;i<ev.results.length;i++){
-                if(ev.results[i].isFinal) fin+=ev.results[i][0].transcript; else interim+=ev.results[i][0].transcript;
-              }
-              if(fin) said=(said+fin.trim()+" ");
-              box.value=(said+interim).trim();
-            };
-            rec.onerror=function(ev){
-              var m={ "not-allowed":"Microphone blocked — allow it for this site in the browser, then try again.",
-                "service-not-allowed":"Microphone blocked — allow it for this site in the browser, then try again.",
-                "no-speech":"Didn’t hear anything — tap the microphone and try again.",
-                "network":"Speech recognition needs an internet connection.",
-                "audio-capture":"No microphone found." }[ev.error];
-              setStatus(m || ("Voice stopped: "+ev.error));
-            };
-            rec.onend=function(){
-              listening=false; mic.classList.remove("live"); mic.setAttribute("aria-label","Start speaking");
-              if(box.value.trim() && !/blocked|found|internet/.test(status.textContent)){ setStatus("Got it. Understanding…"); understand(); }
-            };
-            try{ rec.start(); listening=true; mic.classList.add("live"); mic.setAttribute("aria-label","Stop");
-              setStatus("Listening… speak naturally. Tap the microphone when you’re done."); }
-            catch(e){ setStatus("Couldn’t start the microphone — "+e.message); }
-          });
-        }
-        go.addEventListener("click", function(){ stop(); understand(); });
-        box.addEventListener("keydown", function(e){ if(e.key==="Enter" && (e.ctrlKey||e.metaKey)){ e.preventDefault(); understand(); } });
-        function understand(){
-          var text=box.value.trim();
-          if(!text){ toast("Say or type something first"); return; }
-          go.disabled=true; busy.textContent="Understanding…"; list.innerHTML="";
-          var clients=Object.keys(state.clients).map(function(k){ return { id:k, name:state.clients[k].name }; });
-          cloud.sb.functions.invoke("voice-command", { body:{ text:text, today:todayISO(), clients:clients, team:cloud.team } })
-            .then(function(r){
-              if(r.error) return voiceErrorText(r).then(function(m){ throw new Error(m); });
-              items=normaliseActions((r.data && r.data.actions)||[]); note=(r.data && r.data.note)||"";
-              drawItems(); busy.textContent="";
-              setStatus(items.length ? "Check the details below, change anything that’s wrong, then Save all." : "Nothing to add from that.");
-            })
-            .catch(function(e){ busy.textContent=""; setStatus("Couldn’t understand that — "+(e && e.message || e)); })
-            .then(function(){ go.disabled=false; });
-        }
-        function drawItems(){ _voiceItemsRef=items; list.innerHTML=(note?'<div class="vnote">'+esc(note)+'</div>':'')+items.map(voiceCardHTML).join(""); }
-        list.addEventListener("click", function(e){
-          var rm=e.target.closest("[data-vrm]");
-          if(rm){ e.preventDefault(); var i=+rm.getAttribute("data-vrm"); readCards(list); items.splice(i,1); drawItems(); }
-        });
-        list.addEventListener("input", function(e){
-          var nm=e.target.closest('[data-k="name"]'), card=e.target.closest(".vcard");
-          if(nm && card && card.dataset.ref){
-            Array.prototype.forEach.call(list.querySelectorAll('option[value="ref:'+card.dataset.ref+'"]'), function(o){ o.textContent="New: "+(nm.value||"(no name)"); });
-          }
-        });
-        form._voice={ list:list, get items(){ return items; } };
-      },
-      onSave:function(form){
-        var v=form._voice;
-        if(!v || !v.items.length){ toast("Speak or type, then tap Understand first"); return; }
-        readCards(v.list);
-        saveVoiceItems(v.items, v.list);
-      }
-    });
+  /* What the assistant sees: the book as this person sees it, with the app's own totals and deadlines. */
+  function assistantSnapshot(){
+    var today=todayISO(), m=ym(today), m2=addMonths(m,1);
+    function u(v){ return (v===""||v==null) ? undefined : v; }
+    function toRaise(mon){
+      return dashboardRows(mon).filter(function(r){ return !r.invoice && r.assignment; }).map(function(r){
+        return { client:clientName(r.assignment.clientId), assignment:r.assignment.description, amountBeforeVat:num(r.assignment.amount), month:mon };
+      });
+    }
+    return {
+      today:today, currency:cur(), defaultVatRate:defVat(),
+      clients:Object.keys(state.clients).map(function(id){ var c=state.clients[id]; return {
+        id:id, name:c.name, contact:u(c.contact), phone:u(c.phone), email:u(c.email), trn:u(clientTRN(c)), address:u(c.address),
+        vat:(c.vat&&c.vat.on) ? (c.vat.period||"quarterly")+", first period ending "+(c.vat.firstEnd||"?") : "not tracked",
+        corporateTax:!!(c.ct&&c.ct.on), audit:!!(c.audit&&c.audit.on), fyEnd:u(c.fyEnd) }; }),
+      assignments:Object.keys(state.assignments).map(function(id){ var a=state.assignments[id]; return {
+        id:id, clientId:a.clientId, client:clientName(a.clientId), description:a.description, frequency:a.frequency,
+        amountBeforeVat:num(a.amount), vatRate:a.taxRate, invoiceDay:a.invoiceDay, startMonth:u(a.startMonth), endMonth:u(a.endMonth),
+        active:!!a.active, notes:u(a.notes) }; }),
+      invoices:invList().map(function(i){ return {
+        id:i.id, client:clientName(i.clientId), month:i.periodKey, number:u(i.invoiceNumber), date:u(i.invoiceDate), status:i.status,
+        totalInclVat:invGrand(i), collected:invCollected(i), raisedOn:u(i.raisedOn), receivedOn:u(i.receivedOn),
+        daysOutstanding: i.status==="raised" && i.invoiceDate ? Math.max(0,daysBetween(i.invoiceDate,today)) : undefined }; }),
+      invoicesToRaise:{ thisMonth:toRaise(m), nextMonth:toRaise(m2) },
+      compliance:complianceItems(addDaysISO(today,180)).filter(function(x){ return x.status!=="filed" || (x.rec && (x.rec.filedOn||"")>=addDaysISO(today,-90)); })
+        .map(function(x){ return { client:x.client.name, type:{vat:"VAT return",ct:"Corporate tax return",audit:"Audit"}[x.type]||x.type,
+          period:x.label, due:x.due, status:x.status, overdueDays: x.overdue ? -x.days : undefined, daysLeft: !x.overdue && x.status!=="filed" ? x.days : undefined }; }),
+      tasks:taskList().map(function(t){ return {
+        id:t.id, text:t.text, clientId:u(t.clientId), client:t.clientId?clientName(t.clientId):undefined,
+        assignee:t.assignee ? personName(t.assignee)+" <"+t.assignee+">" : undefined, due:u(t.dueDate), done:!!t.done,
+        addedBy:personName(t.createdBy), addedAt:t.createdAt?new Date(t.createdAt).toISOString().slice(0,16):undefined,
+        doneBy:t.done?personName(t.doneBy):undefined }; })
+    };
   }
 
-  /* Tidy what came back: match client names, add a "new client" card for unknown ones (assignments need a client). */
-  function normaliseActions(acts){
-    var out=[], refs={}, n=0;
-    function findClient(name){
-      var q=String(name||"").toLowerCase().replace(/\b(llc|l\.l\.c|fze|fzco|fz-llc|fzc|co|company|trading|ltd|limited)\b|[^a-z0-9]/g,"");
-      if(!q) return "";
-      var hit=Object.keys(state.clients).filter(function(k){
-        var c=String(state.clients[k].name||"").toLowerCase().replace(/\b(llc|l\.l\.c|fze|fzco|fz-llc|fzc|co|company|trading|ltd|limited)\b|[^a-z0-9]/g,"");
-        return c && (c===q || c.indexOf(q)===0 || q.indexOf(c)===0);
-      });
-      return hit.length===1 ? hit[0] : "";
+  function asstMd(s){
+    var lines=esc(s).split("\n"), out=[], inList=false;
+    lines.forEach(function(l){
+      l=l.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
+      var m=l.match(/^\s*[-•*]\s+(.*)$/);
+      if(m){ if(!inList){ out.push("<ul>"); inList=true; } out.push("<li>"+m[1]+"</li>"); return; }
+      if(inList){ out.push("</ul>"); inList=false; }
+      out.push(l.trim() ? "<p>"+l+"</p>" : "");
+    });
+    if(inList) out.push("</ul>");
+    return out.join("");
+  }
+  var ASST_SUGGEST=[
+    "What’s unpaid right now, and since when?",
+    "Which compliance deadlines are due in the next 30 days?",
+    "What should we invoice this month?",
+    "What tasks are open for Anuj?"
+  ];
+  function asstDraw(){
+    if(!asst.el) return;
+    var box=asst.el.querySelector("#asstMsgs");
+    var html = asst.msgs.length ? asst.msgs.map(function(m){
+      if(m.role==="user") return '<div class="amsg me"><div class="abub">'+esc(m.content).replace(/\n/g,"<br>")+'</div></div>';
+      var ch = (m.changes||[]).length ? '<div class="achanges">'+m.changes.map(function(c){
+          return '<div class="achg"><span>'+CHECK_SVG+'</span><b>'+esc(c.kind)+'</b> '+esc(c.text)+'</div>'; }).join("")+'</div>' : '';
+      return '<div class="amsg ai'+(m.error?" err":"")+'"><div class="abub">'+asstMd(m.content)+ch+'</div></div>';
+    }).join("") : '<div class="aempty"><div class="aicon">'+SPARK_SVG+'</div>'
+      + '<p><b>Ask me anything about the book, or tell me what to add.</b></p>'
+      + '<p class="sub2">e.g. “Add client Sehaz Pro Traders, contact Rakesh. Monthly accounting 2,500 dirhams from January. Task for Anuj: collect their trade licence by Friday.”</p>'
+      + '<div class="asugg">'+ASST_SUGGEST.map(function(q){ return '<button type="button" data-asug>'+esc(q)+'</button>'; }).join("")+'</div></div>';
+    if(asst.busy) html+='<div class="amsg ai"><div class="abub athink"><i></i><i></i><i></i></div></div>';
+    box.innerHTML=html; box.scrollTop=box.scrollHeight;
+    asst.el.querySelector("#asstSend").disabled=asst.busy;
+  }
+  function openAssistant(){
+    if(!assistantAvailable()){ toast("The assistant works when you’re signed in to the team database."); return; }
+    if(!asst.el){
+      var el=document.createElement("aside"); el.className="asst"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","Billing Book assistant");
+      el.innerHTML='<div class="ahead"><div class="atitle">'+SPARK_SVG+'<div><b>Billing Book assistant</b><span>Adds, updates and analyses · can’t delete</span></div></div>'
+        + '<div class="rowbtns"><button type="button" class="btn sm ghost" id="asstNew">New chat</button><button type="button" class="icon-btn" id="asstClose" aria-label="Close">✕</button></div></div>'
+        + '<div class="amsgs" id="asstMsgs"></div>'
+        + '<form class="afoot" id="asstForm"><div class="ahint" id="asstHint">'+esc(SpeechRec?"":dictationHint())+'</div><div class="arow">'
+        + (SpeechRec?'<button type="button" class="mic sm" id="asstMic" aria-label="Speak">'+MIC_SVG+'</button>':'')
+        + '<textarea id="asstIn" rows="1" placeholder="'+(SpeechRec?"Type, or tap the mic and speak…":"Type or dictate…")+'"></textarea>'
+        + '<button type="submit" class="btn primary asend" id="asstSend" aria-label="Send">'+SEND_SVG+'</button></div></form>';
+      document.body.appendChild(el); asst.el=el;
+      var input=el.querySelector("#asstIn");
+      function grow(){ input.style.height="auto"; input.style.height=Math.min(input.scrollHeight,140)+"px"; }
+      input.addEventListener("input", grow);
+      input.addEventListener("keydown", function(e){ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); asstSubmit(); } });
+      el.querySelector("#asstForm").addEventListener("submit", function(e){ e.preventDefault(); asstSubmit(); });
+      el.querySelector("#asstClose").addEventListener("click", closeAssistant);
+      el.querySelector("#asstNew").addEventListener("click", function(){ if(asst.busy) return; asst.msgs=[]; asstDraw(); input.focus(); });
+      el.querySelector("#asstMsgs").addEventListener("click", function(e){ var b=e.target.closest("[data-asug]"); if(b) asstSend(b.textContent); });
+      el.addEventListener("keydown", function(e){ if(e.key==="Escape") closeAssistant(); });
+      var mic=el.querySelector("#asstMic");
+      if(mic) mic.addEventListener("click", asstMicToggle);
+      function asstSubmit(){ var t=input.value.trim(); if(!t||asst.busy) return; input.value=""; grow(); asstSend(t); }
     }
-    acts.forEach(function(a){
-      if(!a || !a.type) return;
-      if(a.type==="add_client"){
-        var ex=findClient(a.name);
-        var ref=a.ref || ("c"+(++n)); 
-        if(ex){ refs[ref]="id:"+ex; return; }          /* already on the books — don't add twice */
-        a.ref=ref; refs[ref]="ref:"+ref; out.push(a); return;
-      }
-      var link="";
-      if(a.client_id && state.clients[a.client_id]) link="id:"+a.client_id;
-      else if(a.client_ref && refs[a.client_ref]) link=refs[a.client_ref];
-      else if(a.client_name){
-        var m=findClient(a.client_name);
-        if(m) link="id:"+m;
-        else if(a.type==="add_assignment"){
-          var r2="n"+(++n); out.push({ type:"add_client", ref:r2, name:a.client_name }); refs[r2]="ref:"+r2; link="ref:"+r2;
+    asst.open=true; asst.el.classList.add("on"); document.body.classList.add("asst-open"); syncFab(); asstDraw();
+    setTimeout(function(){ var i=asst.el.querySelector("#asstIn"); if(i) i.focus(); }, 50);
+  }
+  function closeAssistant(){
+    if(asst.listening && asst.rec){ try{ asst.rec.stop(); }catch(e){} }
+    asst.open=false; if(asst.el) asst.el.classList.remove("on"); document.body.classList.remove("asst-open"); syncFab();
+  }
+  function asstMicToggle(){
+    var mic=asst.el.querySelector("#asstMic"), input=asst.el.querySelector("#asstIn"), hint=asst.el.querySelector("#asstHint");
+    if(asst.listening){ try{ asst.rec.stop(); }catch(e){} return; }
+    var rec=new SpeechRec(); asst.rec=rec; rec.lang="en-IN"; rec.continuous=true; rec.interimResults=true;
+    var said=input.value ? input.value.replace(/\s*$/," ") : "", failed=false;
+    rec.onresult=function(ev){
+      var fin="", interim="";
+      for(var i=ev.resultIndex;i<ev.results.length;i++){ if(ev.results[i].isFinal) fin+=ev.results[i][0].transcript; else interim+=ev.results[i][0].transcript; }
+      if(fin) said+=fin.trim()+" ";
+      input.value=(said+interim).trim();
+    };
+    rec.onerror=function(ev){
+      failed=true;
+      hint.textContent = ({ "not-allowed":"Microphone blocked — allow it for this site in the browser settings, then try again.",
+        "service-not-allowed":"Microphone blocked — allow it for this site in the browser settings, then try again.",
+        "no-speech":"Didn’t hear anything — tap the mic and try again.", "audio-capture":"No microphone found.",
+        "network":"Speech recognition needs an internet connection." })[ev.error] || ("Voice stopped: "+ev.error);
+    };
+    rec.onend=function(){
+      asst.listening=false; mic.classList.remove("live"); mic.setAttribute("aria-label","Speak");
+      if(!failed) hint.textContent="";
+      var t=input.value.trim();
+      if(t && !failed){ input.value=""; asstSend(t); }
+    };
+    try{ rec.start(); asst.listening=true; mic.classList.add("live"); mic.setAttribute("aria-label","Stop and send"); hint.textContent="Listening… tap the mic again when you’re done."; }
+    catch(e){ hint.textContent="Couldn’t start the microphone — "+e.message; }
+  }
+  function asstSend(text){
+    if(asst.busy) return;
+    asst.msgs.push({ role:"user", content:text }); asst.busy=true; asstDraw();
+    var history=asst.msgs.filter(function(m){ return !m.error; }).slice(-16).map(function(m){
+      var c=m.content;
+      if(m.changes && m.changes.length) c+="\n\n[Changes made: "+m.changes.map(function(x){ return x.kind+" — "+x.text; }).join("; ")+"]";
+      return { role:m.role, content:c };
+    });
+    cloud.sb.functions.invoke("assistant", { body:{ messages:history, snapshot:assistantSnapshot() } })
+      .then(function(r){
+        if(r.error){
+          var ctx=r.error.context;
+          var p = ctx && typeof ctx.json==="function" ? ctx.json().then(function(b){ return b; }).catch(function(){ return {}; }) : Promise.resolve({});
+          return p.then(function(b){ asst.msgs.push({ role:"assistant", error:true, content:(b && b.error) || r.error.message || "Something went wrong.", changes:(b && b.changes)||[] }); });
         }
-      }
-      a._client=link; out.push(a);
-    });
-    return out;
-  }
-  function voiceClientSelect(items, val, allowNone){
-    var opts=allowNone?[["","— No client —"]]:[["","— Pick a client —"]];
-    items.forEach(function(it){ if(it.type==="add_client") opts.push(["ref:"+it.ref, "New: "+(it.name||"(no name)")]); });
-    clientOptionsSorted().forEach(function(o){ opts.push(["id:"+o[0], o[1]]); });
-    return '<select data-k="client">'+opts.map(function(o){ return '<option value="'+esc(o[0])+'"'+(o[0]===val?" selected":"")+'>'+esc(o[1])+'</option>'; }).join("")+'</select>';
-  }
-  function vIn(k,label,val,attrs,full){ return '<label class="fld'+(full?" full":"")+'">'+esc(label)+'<input data-k="'+k+'" value="'+esc(val==null?"":val)+'" '+(attrs||"")+'></label>'; }
-  function vSel(k,label,val,opts,full){ return '<label class="fld'+(full?" full":"")+'">'+esc(label)+'<select data-k="'+k+'">'+opts.map(function(o){
-      return '<option value="'+esc(o[0])+'"'+(o[0]===val?" selected":"")+'>'+esc(o[1])+'</option>'; }).join("")+'</select></label>'; }
-  function voiceCardHTML(a, i){
-    var all=openVoiceItems(), kind={ add_client:"New client", add_assignment:"New assignment", add_task:"New task" }[a.type]||a.type;
-    var inner="";
-    if(a.type==="add_client"){
-      inner = vIn("name","Client name",a.name,'required',true) + vIn("contact","Contact person",a.contact) + vIn("phone","Phone",a.phone)
-        + vIn("email","Email",a.email,'type="email"') + vIn("trn","TRN",a.trn) + vIn("address","Address",a.address,"",true);
-    } else if(a.type==="add_assignment"){
-      inner = '<label class="fld full">Client'+voiceClientSelect(all, a._client, false)+'</label>'
-        + vIn("description","Assignment / nature of work",a.description,'required',true)
-        + vSel("frequency","Billing cycle",a.frequency||"monthly",[["monthly","Monthly"],["quarterly","Quarterly"],["annually","Annually"],["onetime","One-time"]])
-        + vIn("amount","Fee per invoice (AED, before VAT)",a.amount,'type="number" min="0" step="0.01"')
-        + vIn("vat_rate","VAT rate %",a.vat_rate==null?"":a.vat_rate,'type="number" min="0" step="0.01" placeholder="'+esc(defVat())+' (default)"')
-        + vIn("invoice_day","Invoice day of month",a.invoice_day||1,'type="number" min="1" max="31"')
-        + vIn("start_month","First invoice month",a.start_month||ym(todayISO()),'type="month"')
-        + vIn("end_month","Last invoice month",a.end_month||"",'type="month"')
-        + vIn("notes","Notes",a.notes,"",true);
-    } else if(a.type==="add_task"){
-      inner = vIn("text","Task",a.text,'required',true)
-        + vSel("assignee","Assigned to",(a.assignee_email||"").toLowerCase(),[["","— Not assigned —"]].concat(teamOptions()))
-        + vIn("due_date","Due date",a.due_date||"",'type="date"')
-        + '<label class="fld full">Client'+voiceClientSelect(all, a._client, true)+'</label>';
-    }
-    return '<div class="vcard" data-i="'+i+'"'+(a.type==="add_client"?' data-ref="'+esc(a.ref)+'"':'')+'>'
-      + '<div class="vcard-h"><span class="vkind">'+esc(kind)+'</span><button type="button" class="btn sm ghost" data-vrm="'+i+'">Remove</button></div>'
-      + '<div class="fgrid">'+inner+'</div></div>';
-  }
-  var _voiceItemsRef=null;
-  function openVoiceItems(){ return _voiceItemsRef||[]; }
-  function readCards(list){
-    var items=(list.closest("form")._voice||{}).items||[];
-    Array.prototype.forEach.call(list.querySelectorAll(".vcard"), function(card){
-      var it=items[+card.dataset.i]; if(!it) return;
-      Array.prototype.forEach.call(card.querySelectorAll("[data-k]"), function(f){
-        var k=f.getAttribute("data-k");
-        if(k==="client") it._client=f.value;
-        else if(k==="assignee") it.assignee_email=f.value;
-        else it[k]=f.value;
-      });
-    });
-  }
-  function saveVoiceItems(items, list){
-    var bad=null;
-    Array.prototype.forEach.call(list.querySelectorAll(".vcard"), function(c){ c.classList.remove("bad"); });
-    function fail(i,msg){ if(!bad){ bad=msg; var c=list.querySelector('.vcard[data-i="'+i+'"]'); if(c){ c.classList.add("bad"); c.scrollIntoView({ block:"nearest" }); } } }
-    items.forEach(function(it,i){
-      if(it.type==="add_client" && !String(it.name||"").trim()) fail(i,"Give the new client a name");
-      if(it.type==="add_assignment"){
-        if(!it._client) fail(i,"Pick the client for the assignment");
-        else if(it._client.indexOf("ref:")===0 && !items.some(function(x){ return x.type==="add_client" && "ref:"+x.ref===it._client; })) fail(i,"Pick the client for the assignment");
-        if(!String(it.description||"").trim()) fail(i,"Describe the assignment");
-        if(!it.start_month) fail(i,"Set the first invoice month");
-      }
-      if(it.type==="add_task" && !String(it.text||"").trim()) fail(i,"Write the task");
-    });
-    if(bad){ toast(bad); return; }
-    var now=Date.now(), refId={}, made={ c:0, a:0, t:0 };
-    function resolve(v){ if(!v) return ""; if(v.indexOf("id:")===0) return v.slice(3); return refId[v.slice(4)]||""; }
-    items.forEach(function(it){
-      if(it.type!=="add_client") return;
-      var id="c-"+uid(); refId[it.ref]=id; made.c++;
-      store.set("clients", id, { id:id, name:String(it.name).trim(), contact:String(it.contact||"").trim(), phone:String(it.phone||"").trim(),
-        email:String(it.email||"").trim(), trn:String(it.trn||"").trim(), address:String(it.address||"").trim(),
-        vat:{ on:false, period:"quarterly", firstEnd:"" }, ct:{ on:false }, audit:{ on:false }, fyEnd:"", createdAt:now, createdBy:cloud.email||"" });
-    });
-    items.forEach(function(it){
-      if(it.type==="add_assignment"){
-        var id="a-"+uid(); made.a++;
-        store.set("assignments", id, { id:id, clientId:resolve(it._client), description:String(it.description).trim(),
-          amount:num(it.amount), frequency:it.frequency||"monthly", taxRate: (it.vat_rate===""||it.vat_rate==null) ? defVat() : num(it.vat_rate),
-          invoiceDay: Math.min(Math.max(parseInt(it.invoice_day,10)||1,1),31), startMonth:it.start_month, endMonth:it.end_month||"",
-          notes:String(it.notes||"").trim(), active:true, createdAt:now, createdBy:cloud.email||"" });
-      } else if(it.type==="add_task"){
-        var tid="t-"+uid(); made.t++;
-        store.set("tasks", tid, { id:tid, text:String(it.text).trim(), assignee:(it.assignee_email||"").toLowerCase(), dueDate:it.due_date||"",
-          clientId:resolve(it._client), createdAt:now, createdBy:cloud.email||"", done:false, doneAt:null, doneBy:"", via:"voice" });
-      }
-    });
-    closeModal();
-    var parts=[]; if(made.c) parts.push(made.c+" client"+(made.c>1?"s":"")); if(made.a) parts.push(made.a+" assignment"+(made.a>1?"s":"")); if(made.t) parts.push(made.t+" task"+(made.t>1?"s":""));
-    toast("Saved "+parts.join(", "));
+        asst.msgs.push({ role:"assistant", content:(r.data && r.data.reply) || "Done.", changes:(r.data && r.data.changes)||[] });
+      })
+      .catch(function(e){ asst.msgs.push({ role:"assistant", error:true, content:"Couldn’t reach the assistant — "+(e && e.message || e) }); })
+      .then(function(){ asst.busy=false; asstDraw(); });
   }
 
   /* ---- Assignments ---- */
@@ -2103,7 +2082,7 @@
     },
     dfReconnect:function(){ datafile.reconnect(); },
     cloudSignOut:function(){ cloud.signOut(); },
-    voice:function(){ openVoice(); },
+    assistant:function(){ openAssistant(); },
     addTask:function(){ openTaskModal(null); },
     editTask:function(el){ openTaskModal(el.dataset.id); },
     taskFilter:function(el){ state.taskFilter=el.dataset.v; render(); },
