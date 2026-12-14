@@ -1477,7 +1477,8 @@
       var c=state.clients[id];
       var acount=Object.keys(state.assignments).filter(function(k){ return state.assignments[k].clientId===id; }).length;
       return '<tr>'
-        + '<td class="cli">'+esc(c.name)+ (c.contact?'<div class="sub2">'+esc(c.contact)+'</div>':'') + clientTaskLink(id) +'</td>'
+        + '<td class="cli">'+esc(c.name)+ (c.contact?'<div class="sub2">'+esc(c.contact)+'</div>':'')
+        +   (recDate(c,"since")?'<div class="sub2">Since '+esc(fmtDate(recDate(c,"since")))+'</div>':'') + clientTaskLink(id) +'</td>'
         + '<td>'+(c.email?esc(c.email):'<span class="muted">—</span>')+ (c.phone?'<div class="sub2">'+esc(c.phone)+'</div>':'') +'</td>'
         + '<td class="mono">'+(clientTRN(c)?esc(clientTRN(c)):'<span class="muted">—</span>')+'</td>'
         + '<td>'+compTags(c)+'</td>'
@@ -1567,7 +1568,7 @@
     var rows = list.length ? list.map(function(t){
       var dueCls = !t.done && t.dueDate ? (t.dueDate<today ? " over" : (daysBetween(today,t.dueDate)<=3 ? " soon" : "")) : "";
       var cli = t.clientId && state.clients[t.clientId] ? '<a href="#" data-act="clientTasks" data-id="'+esc(t.clientId)+'">'+esc(state.clients[t.clientId].name)+'</a> · ' : '';
-      var meta = cli + 'Added by <b>'+esc(personName(t.createdBy)||"—")+'</b> · '+esc(fmtStamp(t.createdAt))
+      var meta = cli + '<b>'+esc(fmtDate(recDate(t)))+'</b> · Added by <b>'+esc(personName(t.createdBy)||"—")+'</b> · '+esc(fmtStamp(t.createdAt))
         + (t.done ? '<br>Done by <b>'+esc(personName(t.doneBy)||"—")+'</b> · '+esc(fmtStamp(t.doneAt)) : '')
         + (t.via==="voice" ? ' · by voice' : '');
       return '<tr class="'+(t.done?"tdone":"")+'">'
@@ -1585,15 +1586,16 @@
       + '</tr></thead><tbody>'+rows+'</tbody></table></div></div>';
   }
   function openTaskModal(id){
-    var t = id ? state.tasks[id] : { text:"", dueDate:"", assignee:"", clientId: state.taskClient||"" };
+    var t = id ? state.tasks[id] : { text:"", date:todayISO(), dueDate:"", assignee:"", clientId: state.taskClient||"" };
     var whoOpts=[["","— Not assigned —"]].concat(teamOptions());
     var cliOpts=[["","— No client —"]].concat(clientOptionsSorted());
     openModal({
       title: id ? "Edit task" : "Add task", wide:true,
       body:'<div class="fgrid">'
         + fld("text","Task", t.text, 'required placeholder="e.g. Collect trade licence copy from Sehaz Pro Traders"', "", true)
-        + fldSel("assignee","Assigned to", t.assignee||"", whoOpts)
+        + fld("date","Date", recDate(t), 'type="date" required')
         + fld("dueDate","Due date", t.dueDate||"", 'type="date"')
+        + fldSel("assignee","Assigned to", t.assignee||"", whoOpts)
         + fldSel("clientId","Client", t.clientId||"", cliOpts, true)
         + '</div>'
         + (id ? '<p class="note">Added by <b>'+esc(personName(t.createdBy)||"—")+'</b> on '+esc(fmtStamp(t.createdAt))
@@ -1603,7 +1605,7 @@
         if(!text){ toast("Write the task"); return; }
         var newId = id || ("t-"+uid());
         store.set("tasks", newId, Object.assign({}, t, {
-          id:newId, text:text, assignee:fd.get("assignee")||"", dueDate:fd.get("dueDate")||"", clientId:fd.get("clientId")||"",
+          id:newId, text:text, date:fd.get("date")||todayISO(), assignee:fd.get("assignee")||"", dueDate:fd.get("dueDate")||"", clientId:fd.get("clientId")||"",
           createdAt: t.createdAt || Date.now(), createdBy: t.createdBy || cloud.email || "",
           done: !!t.done, doneAt: t.doneAt||null, doneBy: t.doneBy||"", updatedAt: Date.now(), via: t.via || "typed"
         }));
@@ -1818,6 +1820,8 @@
       .forEach(function(p){ out.push(["p:"+p.id, p.name+" (prospect)"]); });
     return out;
   }
+  function recDate(r, k){ return (r && r[k||"date"]) || (r && r.createdAt ? isoOf(r.createdAt) : ""); }
+  function isoOf(ms){ var d=new Date(ms); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
   function stamp(who, ms){ return 'by <b>'+esc(personName(who)||"—")+'</b> · '+esc(fmtStamp(ms)); }
   function chipBar(key, cur, opts){
     return '<div class="chips">'+opts.map(function(o){ return '<button class="'+(cur===o[0]?"on":"")+'" data-act="setFilter" data-k="'+key+'" data-v="'+o[0]+'">'+esc(o[1])+'</button>'; }).join("")+'</div>';
@@ -1833,14 +1837,14 @@
     if(!all.length) return head+'<div class="card"><div class="empty"><h2>No proposed clients yet</h2><p>Add a firm you’re pitching to — then send them a proposal, log meetings, and convert them to a client when they sign.</p>'
       + '<button class="btn primary" data-act="addProspect">Add proposed client</button></div></div>';
     var list=all.filter(function(p){ return F==="all" || (p.status||"open")===F; })
-      .sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
+      .sort(function(a,b){ var da=recDate(a), db=recDate(b); return da!==db ? (da<db?1:-1) : (b.createdAt||0)-(a.createdAt||0); });
     var rows=list.length ? list.map(function(p){
       var st=p.status||"open";
       var props=Object.keys(state.proposals).filter(function(k){ return state.proposals[k].to==="p:"+p.id; }).length;
       var meets=Object.keys(state.meetings).filter(function(k){ return state.meetings[k].with==="p:"+p.id; }).length;
       return '<tr>'
         + '<td class="cli">'+esc(p.name)+(p.contact?'<div class="sub2">'+esc(p.contact)+'</div>':'')
-        +   '<div class="tmeta">'+recBy(p)+(st==="converted"&&p.clientId?' · now client <a href="#" data-act="nav" data-view="clients">'+esc(partyName("c:"+p.clientId))+'</a>':'')+'</div></td>'
+        +   '<div class="tmeta"><b>'+esc(fmtDate(recDate(p)))+'</b> · '+recBy(p)+(st==="converted"&&p.clientId?' · now client <a href="#" data-act="nav" data-view="clients">'+esc(partyName("c:"+p.clientId))+'</a>':'')+'</div></td>'
         + '<td>'+(p.email?esc(p.email):'<span class="muted">—</span>')+(p.phone?'<div class="sub2">'+esc(p.phone)+'</div>':'')+'</td>'
         + '<td>'+(p.source?esc(p.source):'<span class="muted">—</span>')+(p.notes?'<div class="sub2">'+esc(p.notes)+'</div>':'')+'</td>'
         + '<td class="num">'+props+' / '+meets+'</td>'
@@ -1856,10 +1860,11 @@
       + rows+'</tbody></table></div></div>';
   }
   function openProspectModal(id){
-    var p = id ? state.prospects[id] : { name:"", contact:"", phone:"", email:"", source:"", notes:"", status:"open" };
+    var p = id ? state.prospects[id] : { name:"", date:todayISO(), contact:"", phone:"", email:"", source:"", notes:"", status:"open" };
     openModal({ title:id?"Edit proposed client":"Add proposed client", wide:true,
       body:'<div class="fgrid">'
         + fld("name","Name", p.name, 'required placeholder="Company or person"', "", true)
+        + fld("date","Date", recDate(p), 'type="date" required', "first contact")
         + fld("contact","Contact person", p.contact) + fld("phone","Phone", p.phone)
         + fld("email","Email", p.email, 'type="email"') + fld("source","Source / referred by", p.source, 'placeholder="e.g. Denzel, website, ANCFZ"')
         + (id ? fldSel("status","Status", p.status||"open", [["open","Open"],["lost","Lost"]].concat(p.status==="converted"?[["converted","Converted"]]:[])) : '')
@@ -1869,7 +1874,7 @@
         var fd=new FormData(form), name=(fd.get("name")||"").trim();
         if(!name){ toast("Give the proposed client a name"); return; }
         var nid=id||("p-"+uid());
-        store.set("prospects", nid, Object.assign({}, p, { id:nid, name:name, contact:(fd.get("contact")||"").trim(), phone:(fd.get("phone")||"").trim(),
+        store.set("prospects", nid, Object.assign({}, p, { id:nid, name:name, date:fd.get("date")||todayISO(), contact:(fd.get("contact")||"").trim(), phone:(fd.get("phone")||"").trim(),
           email:(fd.get("email")||"").trim(), source:(fd.get("source")||"").trim(), notes:(fd.get("notes")||"").trim(),
           status: id ? (fd.get("status")||p.status||"open") : "open",
           createdAt:p.createdAt||Date.now(), createdBy:p.createdBy||cloud.email||"", updatedAt:Date.now() }));
@@ -2597,6 +2602,7 @@
       title: id ? "Edit client" : "Add client", wide:true,
       body:'<div class="fgrid">'
         + fld("name","Client name", c.name, 'required placeholder="Registered / trading name"', "", true)
+        + fld("since","Client since", recDate(c,"since"), 'type="date"')
         + fld("contact","Contact person", c.contact, "")
         + fld("phone","Phone", c.phone, "")
         + fld("email","Email", c.email, 'type="email"')
@@ -2612,7 +2618,7 @@
         if((fd.get("ctOn")||fd.get("auditOn")) && !fd.get("fyEnd")){ toast("Enter the financial year end to start tracking from"); return; }
         var newId = id || ("c-"+uid());
         store.set("clients", newId, {
-          id:newId, name:name,
+          id:newId, name:name, since:fd.get("since")||"",
           contact:(fd.get("contact")||"").trim(), phone:(fd.get("phone")||"").trim(),
           email:(fd.get("email")||"").trim(), trn:(fd.get("trn")||"").trim(),
           address:(fd.get("address")||"").trim(),
