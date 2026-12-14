@@ -340,6 +340,23 @@
   .ctag{ display:inline-block; font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
     padding:2px 6px; border-radius:5px; background:var(--accent-soft); color:var(--accent); }
   .filters{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:16px; }
+  .cgrid{ display:flex; flex-direction:column; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .crow{ display:grid; grid-template-columns:minmax(170px,1.25fr) minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr); gap:10px; align-items:center; padding:9px 12px; border-top:1px solid var(--line); }
+  .crow:first-child{ border-top:0; }
+  .crow.chead{ background:var(--surface-2); font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-faint); padding:7px 12px; }
+  .crow select, .crow input[type=month]{ width:100%; }
+  .crow .checkline{ font-weight:600; font-size:13px; margin:0; }
+  .cdue{ font-size:12.5px; color:var(--ink-mute); display:flex; align-items:center; gap:6px; }
+  .cdue input{ width:58px; }
+  .cdue.cdays{ white-space:nowrap; }
+  td select[data-formstage]{ width:auto; max-width:190px; padding:5px 7px; font-size:12.5px; }
+  @media (max-width:640px){
+    .crow{ grid-template-columns:1fr 1fr; }
+    .crow > .checkline{ grid-column:1 / -1; }
+    .crow.chead{ display:none; }
+    .crow [data-l]::before{ content:attr(data-l); display:block; font-size:10.5px; color:var(--ink-faint); margin-bottom:2px; }
+    .crow .cdue{ display:block; white-space:normal; }
+  }
   .srchbar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:-6px 0 16px; }
   .srch{ position:relative; flex:1 1 260px; max-width:420px; }
   .srch svg{ position:absolute; left:11px; top:50%; width:15px; height:15px; transform:translateY(-50%); color:var(--ink-faint); pointer-events:none; }
@@ -431,6 +448,7 @@
     <button class="navbtn" data-act="nav" data-view="clients"><span class="dot"></span>Clients</button>
     <button class="navbtn" data-act="nav" data-view="prospects"><span class="dot"></span>Proposed clients</button>
     <button class="navbtn" data-act="nav" data-view="proposals"><span class="dot"></span>Proposals</button>
+    <button class="navbtn" data-act="nav" data-view="formations"><span class="dot"></span>Company formation</button>
     <button class="navbtn" data-act="nav" data-view="assignments"><span class="dot"></span>Assignments</button>
     <button class="navbtn" data-act="nav" data-view="compliance"><span class="dot"></span>Compliance</button>
     <button class="navbtn" data-act="nav" data-view="meetings"><span class="dot"></span>Meetings</button>
@@ -568,9 +586,9 @@
 
   /* ============ State ============ */
   var state = {
-    clients:{}, assignments:{}, invoices:{}, compliance:{}, tasks:{}, prospects:{}, proposals:{}, meetings:{}, settings:Object.assign({}, DEFAULT_SETTINGS),
+    clients:{}, assignments:{}, invoices:{}, compliance:{}, tasks:{}, prospects:{}, proposals:{}, meetings:{}, formations:{}, settings:Object.assign({}, DEFAULT_SETTINGS),
     compType:"all", compRange:"open", compClient:"",
-    taskFilter:"open", taskWho:"", taskClient:"", prosFilter:"open", propFilter:"all", meetFilter:"scheduled",
+    taskFilter:"open", taskWho:"", taskClient:"", prosFilter:"open", propFilter:"all", meetFilter:"scheduled", formFilter:"active",
     view:"dashboard", selMonth: ym(todayISO()), repFy: curFy(), ready:false
   };
   var $app = document.getElementById("app");
@@ -581,7 +599,7 @@
      (collection(col).onSnapshot, doc("col/id").set / delete / onSnapshot), backed by one
      Postgres table `records (col, id, data)`. All rows are loaded after sign-in, then kept
      current through Realtime; a full reload runs whenever the live channel (re)connects. */
-  var CLOUD_COLS = ["clients","assignments","invoices","compliance","tasks","prospects","proposals","meetings","settings"];
+  var CLOUD_COLS = ["clients","assignments","invoices","compliance","tasks","prospects","proposals","meetings","formations","settings"];
   var cloud = {
     enabled: !!(CLOUD.url && CLOUD.key) && !(window.claude && window.claude.use),
     sb:null, email:"", team:[], cache:{}, loaded:false, listeners:[], channel:null, overlay:null,
@@ -813,7 +831,7 @@
     },
     subscribe:function(){
       var self=this;
-      ["clients","assignments","invoices","compliance","tasks","prospects","proposals","meetings"].forEach(function(col){
+      ["clients","assignments","invoices","compliance","tasks","prospects","proposals","meetings","formations"].forEach(function(col){
         self.db.collection(col).onSnapshot(function(snap){
           var map={};
           snap.docs.forEach(function(d){ if(d.exists) map[d.id]=d.data(); });
@@ -831,14 +849,14 @@
         if(raw){
           var o=JSON.parse(raw);
           state.clients=o.clients||{}; state.assignments=o.assignments||{};
-          state.invoices=o.invoices||{}; state.compliance=o.compliance||{}; state.tasks=o.tasks||{}; state.prospects=o.prospects||{}; state.proposals=o.proposals||{}; state.meetings=o.meetings||{}; state.settings=Object.assign({}, DEFAULT_SETTINGS, o.settings||{});
+          state.invoices=o.invoices||{}; state.compliance=o.compliance||{}; state.tasks=o.tasks||{}; state.prospects=o.prospects||{}; state.proposals=o.proposals||{}; state.meetings=o.meetings||{}; state.formations=o.formations||{}; state.settings=Object.assign({}, DEFAULT_SETTINGS, o.settings||{});
         }
       }catch(e){}
     },
     saveLocal:function(){
       try{
         localStorage.setItem(LS_KEY, JSON.stringify({
-          clients:state.clients, assignments:state.assignments, invoices:state.invoices, compliance:state.compliance, tasks:state.tasks, prospects:state.prospects, proposals:state.proposals, meetings:state.meetings, settings:state.settings
+          clients:state.clients, assignments:state.assignments, invoices:state.invoices, compliance:state.compliance, tasks:state.tasks, prospects:state.prospects, proposals:state.proposals, meetings:state.meetings, formations:state.formations, settings:state.settings
         }));
       }catch(e){}
     },
@@ -1026,13 +1044,23 @@
     return out;
   }
 
-  /* ============ Compliance tracker (VAT / Corporate tax / Audit) ============
+  /* ============ Compliance tracker (VAT / Corporate tax / Audit / Internal audit / AML) ============
      Client record carries:  vat:{on, period:"quarterly"|"monthly", firstEnd:"YYYY-MM"}
                              ct:{on}, audit:{on}, fyEnd:"YYYY-MM" (first financial year end tracked)
      Obligations are computed from those settings; only the filing status is stored,
      in the "compliance" collection, keyed clientId__type__periodEnd. */
-  var COMP_TYPES = { vat:"VAT return", ct:"Corporate tax return", audit:"Annual audit" };
-  var COMP_SHORT = { vat:"VAT", ct:"CT", audit:"Audit" };
+  var COMP_TYPES = { vat:"VAT return", ct:"Corporate tax return", audit:"Annual audit", ia:"Internal audit", aml:"AML compliance" };
+  var COMP_SHORT = { vat:"VAT", ct:"CT", audit:"Audit", ia:"Internal audit", aml:"AML" };
+  /* Internal audit and AML: the firm sets the cycle, the first period end and how many days after
+     each period end it falls due (weekends / listed holidays move it to the next working day). */
+  var CYCLE_MONTHS = { monthly:1, quarterly:3, halfyearly:6, annually:12 };
+  var CYCLE_LABEL = { monthly:"Monthly", quarterly:"Quarterly", halfyearly:"Half-yearly", annually:"Annually" };
+  var CUSTOM_COMP = ["ia","aml"];
+  function customDueDate(periodEnd, days, hol){
+    var raw=addDaysISO(lastDayOf(periodEnd), Math.max(0, parseInt(days,10)||0));
+    return { raw:raw, due:nextWorkingDay(raw, hol) };
+  }
+  function cycleLabel(type, x){ return type==="vat" ? (x.period==="monthly"?"Monthly":"Quarterly") : (CUSTOM_COMP.indexOf(type)>=0 ? (CYCLE_LABEL[x.period]||"") : "Annual"); }
   var COMP_STATUS = { pending:"Pending", progress:"In progress", filed:"Filed" };
 
   function lastDayOf(ymStr){ var p=ymStr.split("-").map(Number); return ymStr+"-"+pad(new Date(p[0],p[1],0).getDate()); }
@@ -1064,6 +1092,13 @@
   function ctDueDate(fyEnd){ var n=num(state.settings.ctMonths)||9; var d=lastDayOf(addMonths(fyEnd,n)); return { raw:d, due:d }; }
   function compId(cid,type,pe){ return cid+"__"+type+"__"+pe; }
   function periodLabel(type, pe, period){
+    if(CUSTOM_COMP.indexOf(type)>=0){
+      var n=CYCLE_MONTHS[period]||12;
+      if(n===1) return monthShort(pe);
+      if(n===12) return "Year ended "+fmtDate(lastDayOf(pe));
+      var s0=addMonths(pe,-(n-1)), x=monthShort(s0).split(" "), y=monthShort(pe).split(" ");
+      return x[0]+(x[1]!==y[1]?" "+x[1]:"")+" – "+y[0]+" "+y[1];
+    }
     if(type==="vat"){
       if(period==="monthly") return monthShort(pe);
       var st=addMonths(pe,-2), a=monthShort(st).split(" "), b=monthShort(pe).split(" ");
@@ -1071,7 +1106,8 @@
     }
     return "FY ended "+fmtDate(lastDayOf(pe));
   }
-  function clientComplianceOn(c){ return !!(c && ((c.vat&&c.vat.on&&c.vat.firstEnd) || (c.fyEnd && ((c.ct&&c.ct.on)||(c.audit&&c.audit.on))))); }
+  function clientComplianceOn(c){ return !!(c && ((c.vat&&c.vat.on&&c.vat.firstEnd) || (c.fyEnd && ((c.ct&&c.ct.on)||(c.audit&&c.audit.on)))
+    || CUSTOM_COMP.some(function(t){ return c[t]&&c[t].on&&c[t].firstEnd; }))); }
 
   /* every obligation from each client's first tracked period up to `horizon` (a due-date ISO) */
   function complianceItems(horizon){
@@ -1088,6 +1124,12 @@
         var step = c.vat.period==="monthly" ? 1 : 3, pe=c.vat.firstEnd;
         for(var i=0;i<400;i++){ var dd=vatDueDate(pe,hol); if(dd.due>horizon) break; push("vat",pe,dd,c.vat.period||"quarterly"); pe=addMonths(pe,step); }
       }
+      CUSTOM_COMP.forEach(function(t){
+        var o=c[t];
+        if(!(o && o.on && /^\d{4}-\d{2}$/.test(o.firstEnd||""))) return;
+        var stepM=CYCLE_MONTHS[o.period]||12, pe2=o.firstEnd;
+        for(var k=0;k<400;k++){ var d3=customDueDate(pe2, o.dueDays, hol); if(d3.due>horizon) break; push(t,pe2,d3,o.period||"annually"); pe2=addMonths(pe2,stepM); }
+      });
       if(/^\d{4}-\d{2}$/.test(c.fyEnd||"")){
         ["ct","audit"].forEach(function(t){
           if(!(c[t] && c[t].on)) return;
@@ -1125,7 +1167,7 @@
     var trackedClients=Object.keys(state.clients).filter(function(k){ return clientComplianceOn(state.clients[k]); });
     if(!trackedClients.length){
       return head + '<div class="card"><div class="empty"><h2>No compliance set up yet</h2>'
-        + '<p>Open a client, tick VAT, Corporate tax and/or Audit, and enter the first period to track. Due dates then appear here automatically.</p>'
+        + '<p>Open a client, tick VAT, Corporate tax, Audit, Internal audit and/or AML, and enter the first period to track. Due dates then appear here automatically.</p>'
         + '<button class="btn primary" data-act="nav" data-view="clients">Go to Clients</button></div></div>';
     }
 
@@ -1164,7 +1206,7 @@
       ["y"+(yr-1),"Due in "+(yr-1)],["y"+yr,"Due in "+yr],["y"+(yr+1),"Due in "+(yr+1)]];
     function sel(name,val,opts){ return '<select data-chg="'+name+'" aria-label="'+name+'">'+opts.map(function(o){
       return '<option value="'+esc(o[0])+'"'+(o[0]===val?" selected":"")+'>'+esc(o[1])+'</option>'; }).join("")+'</select>'; }
-    var filters='<div class="filters"><div class="chips">'+chip("all","All")+chip("vat","VAT")+chip("ct","Corporate tax")+chip("audit","Audit")+'</div>'
+    var filters='<div class="filters"><div class="chips">'+chip("all","All")+chip("vat","VAT")+chip("ct","Corporate tax")+chip("audit","Audit")+chip("ia","Internal audit")+chip("aml","AML")+'</div>'
       + sel("compRange",R,rangeOpts) + sel("compClient",C,clientOpts) + '</div>';
 
     var body = rows.length ? rows.map(compRow).join("")
@@ -1182,7 +1224,7 @@
     var extra = (x.rec && (x.rec.ref||x.rec.notes)) ? '<div class="sub2">'+esc([x.rec.ref?("Ref "+x.rec.ref):"", x.rec.notes||""].filter(Boolean).join(" · "))+'</div>' : '';
     return '<tr>'
       + '<td class="cli">'+esc(x.client.name)+(clientTRN(x.client)&&x.type==="vat"?'<div class="sub2 mono">TRN '+esc(clientTRN(x.client))+'</div>':'')+'</td>'
-      + '<td>'+esc(COMP_TYPES[x.type])+(x.type==="vat"?'<div class="sub2">'+(x.period==="monthly"?"Monthly":"Quarterly")+'</div>':'')+'</td>'
+      + '<td>'+esc(COMP_TYPES[x.type])+(x.type==="vat"||CUSTOM_COMP.indexOf(x.type)>=0?'<div class="sub2">'+esc(cycleLabel(x.type,x))+'</div>':'')+'</td>'
       + '<td>'+esc(x.label)+extra+'</td>'
       + '<td style="white-space:nowrap"><span class="mono">'+esc(fmtDate(x.due))+'</span>'+shifted+'<div style="margin-top:3px">'+dueText(x)+'</div></td>'
       + '<td><div class="seg nowrap">'+seg("pending","Pending","s-pending")+seg("progress","In progress","s-progress")+seg("filed","Filed","s-received")+'</div></td>'
@@ -1220,7 +1262,7 @@
   function exportComplianceCSV(){
     var rows=[["Client","Client TRN","Obligation","Frequency","Period","Period end","Due date","Status","Filed on","Reference","Notes","Days left"]];
     complianceItems(addDaysISO(todayISO(),400)).forEach(function(x){
-      rows.push([x.client.name, clientTRN(x.client), COMP_TYPES[x.type], x.type==="vat"?(x.period==="monthly"?"Monthly":"Quarterly"):"Annual",
+      rows.push([x.client.name, clientTRN(x.client), COMP_TYPES[x.type], cycleLabel(x.type,x),
         x.label, lastDayOf(x.periodEnd), x.due, COMP_STATUS[x.status]||x.status, (x.rec&&x.rec.filedOn)||"", (x.rec&&x.rec.ref)||"", (x.rec&&x.rec.notes)||"",
         x.status==="filed"?"":x.days]);
     });
@@ -1245,6 +1287,7 @@
     else if(v==="prospects") $app.innerHTML = viewProspects();
     else if(v==="proposals") $app.innerHTML = viewProposals();
     else if(v==="meetings") $app.innerHTML = viewMeetings();
+    else if(v==="formations") $app.innerHTML = viewFormations();
     else if(v==="reports") $app.innerHTML = viewReports();
     else if(v==="settings"){ $app.innerHTML = viewSettings(); wireSettings(); }
     var bn=datafileBanner();
@@ -1260,7 +1303,7 @@
     assignments:"Search assignments — client or work…", compliance:"Search deadlines — client, VAT, CT, audit…",
     tasks:"Search tasks — text, client, person…", reports:"Search clients in the reports…",
     prospects:"Search proposed clients — name, contact, source…", proposals:"Search proposals — client, service…",
-    meetings:"Search meetings — client, topic, person…" };
+    meetings:"Search meetings — client, topic, person…", formations:"Search formations — company, client, free zone, activity…" };
   var SEARCH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
   state.search = {};
   function mountSearch(v){
@@ -1498,6 +1541,8 @@
     if(c.vat&&c.vat.on) t.push("VAT "+(c.vat.period==="monthly"?"monthly":"quarterly"));
     if(c.ct&&c.ct.on) t.push("CT");
     if(c.audit&&c.audit.on) t.push("Audit");
+    if(c.ia&&c.ia.on) t.push("Internal audit");
+    if(c.aml&&c.aml.on) t.push("AML");
     if(!t.length) return '<span class="muted">—</span>';
     var fy = c.fyEnd && ((c.ct&&c.ct.on)||(c.audit&&c.audit.on)) ? '<div class="sub2">FY ends '+esc(monthShort(c.fyEnd).split(" ")[0])+'</div>' : '';
     return '<div class="ctags">'+t.map(function(x){ return '<span class="ctag">'+esc(x)+'</span>'; }).join("")+'</div>'+fy;
@@ -1674,7 +1719,7 @@
         daysOutstanding: i.status==="raised" && i.invoiceDate ? Math.max(0,daysBetween(i.invoiceDate,today)) : undefined }; }),
       invoicesToRaise:{ thisMonth:toRaise(m), nextMonth:toRaise(m2) },
       compliance:complianceItems(addDaysISO(today,180)).filter(function(x){ return x.status!=="filed" || (x.rec && (x.rec.filedOn||"")>=addDaysISO(today,-90)); })
-        .map(function(x){ return { client:x.client.name, type:{vat:"VAT return",ct:"Corporate tax return",audit:"Audit"}[x.type]||x.type,
+        .map(function(x){ return { client:x.client.name, type:COMP_TYPES[x.type]||x.type,
           period:x.label, due:x.due, status:x.status, overdueDays: x.overdue ? -x.days : undefined, daysLeft: !x.overdue && x.status!=="filed" ? x.days : undefined }; }),
       tasks:taskList().map(function(t){ return {
         id:t.id, text:t.text, clientId:u(t.clientId), client:t.clientId?clientName(t.clientId):undefined,
@@ -1960,6 +2005,83 @@
     if(x.to.indexOf("c:")===0) go(x.to.slice(2));
     else convertProspect(x.to.slice(2), go);
   }
+
+  /* ---- Company formation ----
+     Each set-up the firm handles: who it's for, proposed company name, jurisdiction, activity,
+     stage (changed from the list), licence details, fee and who's handling it. */
+  var FORM_STAGES=[["enquiry","Enquiry"],["documents","Documents collection"],["submitted","Application submitted"],["approval","Initial approval"],
+    ["licensed","Licence issued"],["visa_bank","Visa & bank account"],["completed","Completed"],["hold","On hold"],["cancelled","Cancelled"]];
+  var FORM_STAGE_LABEL={}; FORM_STAGES.forEach(function(s){ FORM_STAGE_LABEL[s[0]]=s[1]; });
+  var FORM_DONE={ completed:1, cancelled:1 };
+  var JURISDICTIONS=["Mainland (Dubai DET)","Mainland (Abu Dhabi ADDED)","Mainland (Sharjah SEDD)","Ajman NuVentures Centre Free Zone (ANCFZ)","IFZA","Meydan Free Zone","DMCC","RAKEZ","SPC Free Zone","Shams","Dubai South","JAFZA","Offshore (RAK ICC / JAFZA Offshore)"];
+  function viewFormations(){
+    var F=state.formFilter, all=Object.keys(state.formations).map(function(k){ return state.formations[k]; });
+    var head='<div class="phead"><div><h1>Company formation</h1><p>Company set-ups in progress — move each one through its stages.</p></div>'
+      + '<button class="btn primary" data-act="addFormation">Add company formation</button></div>';
+    if(!all.length) return head+'<div class="card"><div class="empty"><h2>No company formations yet</h2><p>Add a set-up with the client, proposed company name and jurisdiction, then move it through the stages from enquiry to licence issued.</p>'
+      + '<button class="btn primary" data-act="addFormation">Add company formation</button></div></div>';
+    var list=all.filter(function(x){ var st=x.stage||"enquiry"; return F==="all" || (F==="active" ? !FORM_DONE[st] : FORM_DONE[st]); })
+      .sort(function(a,b){ var da=recDate(a), db=recDate(b); return da!==db ? (da<db?1:-1) : (b.createdAt||0)-(a.createdAt||0); });
+    var rows=list.length ? list.map(function(x){
+      var st=x.stage||"enquiry";
+      var stSel='<select data-formstage="'+esc(x.id)+'" aria-label="Stage">'+FORM_STAGES.map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===st?" selected":"")+'>'+esc(o[1])+'</option>'; }).join("")+'</select>';
+      var who = x.with ? partyName(x.with) : (x.applicant||"");
+      return '<tr>'
+        + '<td class="mono">'+esc(fmtDate(recDate(x)))+'</td>'
+        + '<td><div class="ttext">'+esc(x.companyName||"(name to be decided)")+'</div>'
+        +   '<div class="sub2">'+esc([x.jurisdiction, x.activity].filter(Boolean).join(" · ")||"—")+'</div>'
+        +   (x.licenceNo||x.licenceDate ? '<div class="sub2">Licence '+esc(x.licenceNo||"")+(x.licenceDate?' · '+esc(fmtDate(x.licenceDate)):'')+'</div>' : '')
+        +   (x.notes?'<div class="sub2">'+esc(x.notes)+'</div>':'')
+        +   '<div class="tmeta">'+recBy(x)+(x.stageAt?' · Stage changed '+stamp(x.stageBy,x.stageAt):'')+'</div></td>'
+        + '<td class="cli">'+(who?esc(who):'<span class="muted">—</span>')+'</td>'
+        + '<td>'+stSel+'</td>'
+        + '<td>'+(x.assignee?esc(personName(x.assignee)):'<span class="muted">—</span>')+'</td>'
+        + '<td class="num">'+(num(x.fee)?esc(money(x.fee)):'<span class="muted">—</span>')+'</td>'
+        + '<td class="num"><div class="rowbtns"><button class="btn sm" data-act="editFormation" data-id="'+esc(x.id)+'">Edit</button>'
+        + '<button class="btn sm danger" data-act="delFormation" data-id="'+esc(x.id)+'">Delete</button></div></td></tr>';
+    }).join("") : '<tr><td colspan="7"><div class="empty" style="padding:30px"><p>None here.</p></div></td></tr>';
+    return head + '<div class="filters">'+chipBar("formFilter",F,[["active","In progress"],["done","Completed / cancelled"],["all","All"]])+'</div>'
+      + '<div class="card"><div class="scroll"><table><thead><tr><th>Date</th><th>Company</th><th>For</th><th>Stage</th><th>Handled by</th><th class="num">Fee</th><th class="num"></th></tr></thead><tbody>'
+      + rows+'</tbody></table></div></div>';
+  }
+  function openFormationModal(id){
+    var x = id ? state.formations[id] : { date:todayISO(), with:"", applicant:"", companyName:"", jurisdiction:"", activity:"", stage:"enquiry",
+      licenceNo:"", licenceDate:"", fee:"", assignee:cloud.email||"", notes:"" };
+    openModal({ title:id?"Edit company formation":"Add company formation", wide:true,
+      body:'<div class="fgrid">'
+        + fldSel("with","For (client or proposed client)", x.with||"", partyOptions(!!id))
+        + fld("applicant","…or applicant name", x.applicant, 'placeholder="if not a client / proposed client yet"')
+        + fld("companyName","Proposed company name", x.companyName, 'placeholder="e.g. Sehaz Pro Traders FZE"', "", true)
+        + '<label class="fld">Jurisdiction<input name="jurisdiction" list="jurList" value="'+esc(x.jurisdiction||"")+'" placeholder="Free zone or mainland"></label>'
+        + '<datalist id="jurList">'+JURISDICTIONS.map(function(j){ return '<option value="'+esc(j)+'">'; }).join("")+'</datalist>'
+        + fld("activity","Business activity", x.activity, 'placeholder="e.g. General trading"')
+        + fldSel("stage","Stage", x.stage||"enquiry", FORM_STAGES)
+        + fld("date","Date", recDate(x), 'type="date" required', "started")
+        + fld("licenceNo","Licence number", x.licenceNo) + fld("licenceDate","Licence issue date", x.licenceDate, 'type="date"')
+        + fld("fee","Fee (AED)", x.fee, 'type="number" min="0" step="0.01"')
+        + fldSel("assignee","Handled by", x.assignee||"", [["","— Not assigned —"]].concat(teamOptions()))
+        + fldTa("notes","Notes", x.notes)
+        + '</div>',
+      onSave:function(form){
+        var fd=new FormData(form), now=Date.now();
+        if(!fd.get("with") && !(fd.get("applicant")||"").trim() && !(fd.get("companyName")||"").trim()){ toast("Pick who it’s for, or enter the applicant or company name"); return; }
+        var nid=id||("f-"+uid()), st=fd.get("stage")||"enquiry", changed= id && st!==(x.stage||"enquiry");
+        store.set("formations", nid, Object.assign({}, x, { id:nid, with:fd.get("with")||"", applicant:(fd.get("applicant")||"").trim(),
+          companyName:(fd.get("companyName")||"").trim(), jurisdiction:(fd.get("jurisdiction")||"").trim(), activity:(fd.get("activity")||"").trim(),
+          stage:st, date:fd.get("date")||todayISO(), licenceNo:(fd.get("licenceNo")||"").trim(), licenceDate:fd.get("licenceDate")||"",
+          fee:num(fd.get("fee")), assignee:fd.get("assignee")||"", notes:(fd.get("notes")||"").trim(),
+          stageAt: changed ? now : (x.stageAt||null), stageBy: changed ? (cloud.email||"") : (x.stageBy||""),
+          createdAt:x.createdAt||now, createdBy:x.createdBy||cloud.email||"", updatedAt:now }));
+        closeModal(); toast(id?"Company formation updated":"Company formation added");
+      } });
+  }
+  document.addEventListener("change", function(e){
+    var sel=e.target.closest && e.target.closest("[data-formstage]");
+    if(!sel) return;
+    var x=state.formations[sel.dataset.formstage]; if(!x || x.stage===sel.value) return;
+    store.set("formations", x.id, Object.assign({}, x, { stage:sel.value, stageAt:Date.now(), stageBy:cloud.email||"", updatedAt:Date.now() }));
+    toast("Stage: "+FORM_STAGE_LABEL[sel.value]);
+  });
 
   /* ---- Meetings ---- */
   function viewMeetings(){
@@ -2332,10 +2454,10 @@
   }
 
   function doImport(data){
-    var cols=["clients","assignments","invoices","compliance","tasks","prospects","proposals","meetings"], writes=[];
+    var cols=["clients","assignments","invoices","compliance","tasks","prospects","proposals","meetings","formations"], writes=[];
     cols.forEach(function(col){
       if(col==="compliance" && !data.compliance) return; /* older backups: keep current tracker data */
-      if(["tasks","prospects","proposals","meetings"].indexOf(col)>=0 && !data[col]) return; /* backups made before these tabs */
+      if(["tasks","prospects","proposals","meetings","formations"].indexOf(col)>=0 && !data[col]) return; /* backups made before these tabs */
       var incoming=data[col]||{};
       Object.keys(state[col]).forEach(function(id){ if(!incoming[id]) writes.push(["del",col,id,null]); });
       Object.keys(incoming).forEach(function(id){ writes.push(["set",col,id,incoming[id]]); });
@@ -2421,6 +2543,13 @@
       toast("Proposal marked "+v);
     },
     proposalToAssignment:function(el){ proposalToAssignment(el.dataset.id); },
+    addFormation:function(){ openFormationModal(null); },
+    editFormation:function(el){ openFormationModal(el.dataset.id); },
+    delFormation:function(el){
+      var x=state.formations[el.dataset.id]; if(!x) return;
+      confirmDialog({ title:"Delete company formation?", body:"Delete <b>"+esc(x.companyName||x.applicant||"this formation")+"</b>?", danger:true, okLabel:"Delete",
+        onOk:function(){ store.del("formations", x.id); toast("Company formation deleted"); } });
+    },
     addMeeting:function(){ openMeetingModal(null); },
     editMeeting:function(el){ openMeetingModal(el.dataset.id); },
     delMeeting:function(el){
@@ -2616,6 +2745,8 @@
         if(!name){ toast("Client name is required"); return; }
         if(fd.get("vatOn") && !fd.get("vatFirstEnd")){ toast("Enter the VAT period end to start tracking from"); return; }
         if((fd.get("ctOn")||fd.get("auditOn")) && !fd.get("fyEnd")){ toast("Enter the financial year end to start tracking from"); return; }
+        if(fd.get("iaOn") && !fd.get("iaFirstEnd")){ toast("Enter the first internal audit period end to track"); return; }
+        if(fd.get("amlOn") && !fd.get("amlFirstEnd")){ toast("Enter the first AML period end to track"); return; }
         var newId = id || ("c-"+uid());
         store.set("clients", newId, {
           id:newId, name:name, since:fd.get("since")||"",
@@ -2624,6 +2755,7 @@
           address:(fd.get("address")||"").trim(),
           vat:{ on:!!fd.get("vatOn"), period:fd.get("vatPeriod")||"quarterly", firstEnd:fd.get("vatFirstEnd")||"" },
           ct:{ on:!!fd.get("ctOn") }, audit:{ on:!!fd.get("auditOn") }, fyEnd:fd.get("fyEnd")||"",
+          ia:readCustomComp(fd,"ia"), aml:readCustomComp(fd,"aml"),
           createdAt: (c.createdAt || Date.now())
         });
         closeModal(); toast(id?"Client updated":"Client added");
@@ -2632,22 +2764,40 @@
   }
 
   function compFormHTML(c){
-    var v=c.vat||{}, ct=c.ct||{}, au=c.audit||{};
+    var v=c.vat||{}, ct=c.ct||{}, au=c.audit||{}, ctm=num(state.settings.ctMonths)||9, vd=num(state.settings.vatDueDay)||28;
+    function chk(name,on,label){ return '<label class="checkline"><input type="checkbox" name="'+name+'" '+(on?"checked":"")+'> '+esc(label)+'</label>'; }
+    function sel(name,val,opts,label){ return '<select name="'+name+'" aria-label="'+esc(label)+'">'+opts.map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===val?" selected":"")+'>'+esc(o[1])+'</option>'; }).join("")+'</select>'; }
+    function mon(name,val,label){ return '<input type="month" name="'+name+'" value="'+esc(val||"")+'" aria-label="'+esc(label)+'">'; }
+    function custom(t,label){
+      var o=c[t]||{};
+      return '<div class="crow">'+chk(t+"On",o.on,label)
+        + '<div data-l="Cycle">'+sel(t+"Period",o.period||"annually",[["monthly","Monthly"],["quarterly","Quarterly"],["halfyearly","Half-yearly"],["annually","Annually"]],label+" cycle")+'</div>'
+        + '<div data-l="First period end to track">'+mon(t+"FirstEnd",o.firstEnd,label+" first period end")+'</div>'
+        + '<div data-l="Due" class="cdue cdays"><input type="number" name="'+t+'DueDays" min="0" max="365" value="'+esc(o.dueDays!=null&&o.dueDays!==""?o.dueDays:30)+'" aria-label="'+esc(label)+' due days"> days after</div></div>';
+    }
     return '<div class="csec"><h3>Compliance</h3>'
-      + '<p class="note">Due dates are worked out automatically and appear under <b>Compliance</b>.</p>'
-      + '<label class="fld checkline"><input type="checkbox" name="vatOn" '+(v.on?"checked":"")+'> VAT registered — track VAT returns</label>'
-      + '<div class="fgrid">'
-      + fldSel("vatPeriod","VAT return period", v.period||"quarterly", [["quarterly","Quarterly"],["monthly","Monthly"]])
-      + fld("vatFirstEnd","First tax period end to track", v.firstEnd||"", 'type="month"', "e.g. Mar 2026 for Jan–Mar; later periods follow every 3 (or 1) months")
-      + '</div>'
-      + '<div style="border-top:1px solid var(--line);margin:2px 0"></div>'
-      + '<div class="rowbtns" style="justify-content:flex-start;gap:18px">'
-      + '<label class="fld checkline"><input type="checkbox" name="ctOn" '+(ct.on?"checked":"")+'> Corporate tax return</label>'
-      + '<label class="fld checkline"><input type="checkbox" name="auditOn" '+(au.on?"checked":"")+'> Annual audit</label>'
-      + '</div>'
-      + '<div class="fgrid">'
-      + fld("fyEnd","First financial year end to track", c.fyEnd||"", 'type="month"', "e.g. Dec 2025; due "+(num(state.settings.ctMonths)||9)+" months later, then yearly")
+      + '<p class="note">Tick what to track and the first period end. Due dates are worked out automatically and appear under <b>Compliance</b>.</p>'
+      + '<div class="cgrid">'
+      + '<div class="crow chead"><span>Track</span><span>Cycle</span><span>First period end to track</span><span>Due</span></div>'
+      + '<div class="crow">'+chk("vatOn",v.on,"VAT return")
+      +   '<div data-l="Cycle">'+sel("vatPeriod",v.period||"quarterly",[["quarterly","Quarterly"],["monthly","Monthly"]],"VAT return period")+'</div>'
+      +   '<div data-l="First period end to track">'+mon("vatFirstEnd",v.firstEnd,"VAT first tax period end")+'</div>'
+      +   '<div data-l="Due" class="cdue">'+vd+'th of next month</div></div>'
+      + '<div class="crow">'+chk("ctOn",ct.on,"Corporate tax return")
+      +   '<div data-l="Cycle" class="cdue">Annually</div>'
+      +   '<div data-l="Financial year end to track">'+mon("fyEnd",c.fyEnd,"First financial year end")+'</div>'
+      +   '<div data-l="Due" class="cdue">'+ctm+' months after year end</div></div>'
+      + '<div class="crow">'+chk("auditOn",au.on,"Annual audit")
+      +   '<div data-l="Cycle" class="cdue">Annually</div>'
+      +   '<div data-l="Financial year end" class="cdue">same financial year end</div>'
+      +   '<div data-l="Due" class="cdue">'+ctm+' months after year end</div></div>'
+      + custom("ia","Internal audit")
+      + custom("aml","AML compliance")
       + '</div></div>';
+  }
+  function readCustomComp(fd, t){
+    return { on:!!fd.get(t+"On"), period:fd.get(t+"Period")||"annually", firstEnd:fd.get(t+"FirstEnd")||"",
+      dueDays: Math.max(0, parseInt(fd.get(t+"DueDays"),10)||0) };
   }
 
   function openAssignModal(id, preset){
@@ -3227,12 +3377,12 @@
      checked; if someone else saved since we last read it, their version is loaded and only
      OUR changed records are laid on top. The file is re-checked every 15 s and on focus, so a
      partner's saves (arriving through OneDrive) appear without a reload. */
-  var DATA_COLS = ["clients","assignments","invoices","compliance","tasks","prospects","proposals","meetings"];
+  var DATA_COLS = ["clients","assignments","invoices","compliance","tasks","prospects","proposals","meetings","formations"];
   var DESKTOP = (function(){ try{ return window.desktop && typeof window.desktop.read==="function" ? window.desktop : null; }catch(e){ return null; } })();
   function dataPayload(){
     return { _app:"Billing Book", _format:1, _savedAt:new Date().toISOString(),
       clients:state.clients, assignments:state.assignments, invoices:state.invoices,
-      compliance:state.compliance, tasks:state.tasks, prospects:state.prospects, proposals:state.proposals, meetings:state.meetings, settings:state.settings };
+      compliance:state.compliance, tasks:state.tasks, prospects:state.prospects, proposals:state.proposals, meetings:state.meetings, formations:state.formations, settings:state.settings };
   }
   function looksLikeData(o){ return o && typeof o==="object" && (o._app==="Billing Book" || o.clients || o.invoices || o.settings); }
   function applyData(o){
