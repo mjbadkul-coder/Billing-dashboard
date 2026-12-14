@@ -349,7 +349,6 @@
   .cdue{ font-size:12.5px; color:var(--ink-mute); display:flex; align-items:center; gap:6px; }
   .cdue input{ width:58px; }
   .cdue.cdays{ white-space:nowrap; }
-  td select[data-formstage]{ width:auto; max-width:190px; padding:5px 7px; font-size:12.5px; }
   @media (max-width:640px){
     .crow{ grid-template-columns:1fr 1fr; }
     .crow > .checkline{ grid-column:1 / -1; }
@@ -444,17 +443,16 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4.5h9a2 2 0 0 1 2 2V21a2 2 0 0 0-2-2H4z"/><path d="M20 4.5h-5a2 2 0 0 0-2 2V21a2 2 0 0 1 2-2h5z"/></svg>
       <b>Billing Book</b>
     </div>
-    <button class="navbtn" data-act="nav" data-view="dashboard"><span class="dot"></span>Dashboard</button>
     <button class="navbtn" data-act="nav" data-view="prospects"><span class="dot"></span>Proposed clients</button>
     <button class="navbtn" data-act="nav" data-view="meetings"><span class="dot"></span>Meetings</button>
     <button class="navbtn" data-act="nav" data-view="proposals"><span class="dot"></span>Proposals</button>
     <button class="navbtn" data-act="nav" data-view="clients"><span class="dot"></span>Existing clients</button>
-    <button class="navbtn" data-act="nav" data-view="formations"><span class="dot"></span>Company formation</button>
     <button class="navbtn" data-act="nav" data-view="assignments"><span class="dot"></span>Assignments</button>
     <button class="navbtn" data-act="nav" data-view="compliance"><span class="dot"></span>Compliance</button>
     <button class="navbtn" data-act="nav" data-view="tasks"><span class="dot"></span>Tasks</button>
     <button class="navbtn" data-act="nav" data-view="reports"><span class="dot"></span>Reports</button>
     <button class="navbtn" data-act="nav" data-view="settings"><span class="dot"></span>Settings</button>
+    <button class="navbtn" data-act="nav" data-view="dashboard"><span class="dot"></span>Monthly invoices</button>
     <button class="navbtn signout" data-act="cloudSignOut" id="signOutBtn" hidden title="Sign out">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Sign out
     </button>
@@ -589,7 +587,7 @@
     clients:{}, assignments:{}, invoices:{}, compliance:{}, tasks:{}, prospects:{}, proposals:{}, meetings:{}, formations:{}, settings:Object.assign({}, DEFAULT_SETTINGS),
     compType:"all", compRange:"open", compClient:"",
     taskFilter:"open", taskWho:"", taskClient:"", prosFilter:"open", propFilter:"all", meetFilter:"scheduled", formFilter:"active", meetParty:"", propParty:"",
-    view:"dashboard", selMonth: ym(todayISO()), repFy: curFy(), ready:false
+    view:"prospects", selMonth: ym(todayISO()), repFy: curFy(), ready:false
   };
   var $app = document.getElementById("app");
   var $syncTag = document.getElementById("syncTag");
@@ -1293,7 +1291,6 @@
     else if(v==="prospects") $app.innerHTML = viewProspects();
     else if(v==="proposals") $app.innerHTML = viewProposals();
     else if(v==="meetings") $app.innerHTML = viewMeetings();
-    else if(v==="formations") $app.innerHTML = viewFormations();
     else if(v==="reports") $app.innerHTML = viewReports();
     else if(v==="settings"){ $app.innerHTML = viewSettings(); wireSettings(); }
     var bn=datafileBanner();
@@ -1309,7 +1306,7 @@
     assignments:"Search assignments — client or work…", compliance:"Search deadlines — client, VAT, CT, audit…",
     tasks:"Search tasks — text, client, person…", reports:"Search clients in the reports…",
     prospects:"Search proposed clients — name, contact, source…", proposals:"Search proposals — client, service…",
-    meetings:"Search meetings — client, topic, person…", formations:"Search formations — company, client, free zone, activity…" };
+    meetings:"Search meetings — client, topic, person…" };
   var SEARCH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
   state.search = {};
   function mountSearch(v){
@@ -2045,83 +2042,6 @@
     else convertProspect(x.to.slice(2), go);
   }
 
-  /* ---- Company formation ----
-     Each set-up the firm handles: who it's for, proposed company name, jurisdiction, activity,
-     stage (changed from the list), licence details, fee and who's handling it. */
-  var FORM_STAGES=[["enquiry","Enquiry"],["documents","Documents collection"],["submitted","Application submitted"],["approval","Initial approval"],
-    ["licensed","Licence issued"],["visa_bank","Visa & bank account"],["completed","Completed"],["hold","On hold"],["cancelled","Cancelled"]];
-  var FORM_STAGE_LABEL={}; FORM_STAGES.forEach(function(s){ FORM_STAGE_LABEL[s[0]]=s[1]; });
-  var FORM_DONE={ completed:1, cancelled:1 };
-  var JURISDICTIONS=["Mainland (Dubai DET)","Mainland (Abu Dhabi ADDED)","Mainland (Sharjah SEDD)","Ajman NuVentures Centre Free Zone (ANCFZ)","IFZA","Meydan Free Zone","DMCC","RAKEZ","SPC Free Zone","Shams","Dubai South","JAFZA","Offshore (RAK ICC / JAFZA Offshore)"];
-  function viewFormations(){
-    var F=state.formFilter, all=Object.keys(state.formations).map(function(k){ return state.formations[k]; });
-    var head='<div class="phead"><div><h1>Company formation</h1><p>Company set-ups in progress — move each one through its stages.</p></div>'
-      + '<button class="btn primary" data-act="addFormation">Add company formation</button></div>';
-    if(!all.length) return head+'<div class="card"><div class="empty"><h2>No company formations yet</h2><p>Add a set-up with the client, proposed company name and jurisdiction, then move it through the stages from enquiry to licence issued.</p>'
-      + '<button class="btn primary" data-act="addFormation">Add company formation</button></div></div>';
-    var list=all.filter(function(x){ var st=x.stage||"enquiry"; return F==="all" || (F==="active" ? !FORM_DONE[st] : FORM_DONE[st]); })
-      .sort(function(a,b){ var da=recDate(a), db=recDate(b); return da!==db ? (da<db?1:-1) : (b.createdAt||0)-(a.createdAt||0); });
-    var rows=list.length ? list.map(function(x){
-      var st=x.stage||"enquiry";
-      var stSel='<select data-formstage="'+esc(x.id)+'" aria-label="Stage">'+FORM_STAGES.map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===st?" selected":"")+'>'+esc(o[1])+'</option>'; }).join("")+'</select>';
-      var who = x.with ? partyName(x.with) : (x.applicant||"");
-      return '<tr>'
-        + '<td class="mono">'+esc(fmtDate(recDate(x)))+'</td>'
-        + '<td><div class="ttext">'+esc(x.companyName||"(name to be decided)")+'</div>'
-        +   '<div class="sub2">'+esc([x.jurisdiction, x.activity].filter(Boolean).join(" · ")||"—")+'</div>'
-        +   (x.licenceNo||x.licenceDate ? '<div class="sub2">Licence '+esc(x.licenceNo||"")+(x.licenceDate?' · '+esc(fmtDate(x.licenceDate)):'')+'</div>' : '')
-        +   (x.notes?'<div class="sub2">'+esc(x.notes)+'</div>':'')
-        +   '<div class="tmeta">'+recBy(x)+(x.stageAt?' · Stage changed '+stamp(x.stageBy,x.stageAt):'')+'</div></td>'
-        + '<td class="cli">'+(who?esc(who):'<span class="muted">—</span>')+'</td>'
-        + '<td>'+stSel+'</td>'
-        + '<td>'+(x.assignee?esc(personName(x.assignee)):'<span class="muted">—</span>')+'</td>'
-        + '<td class="num">'+(num(x.fee)?esc(money(x.fee)):'<span class="muted">—</span>')+'</td>'
-        + '<td class="num"><div class="rowbtns"><button class="btn sm" data-act="editFormation" data-id="'+esc(x.id)+'">Edit</button>'
-        + '<button class="btn sm danger" data-act="delFormation" data-id="'+esc(x.id)+'">Delete</button></div></td></tr>';
-    }).join("") : '<tr><td colspan="7"><div class="empty" style="padding:30px"><p>None here.</p></div></td></tr>';
-    return head + '<div class="filters">'+chipBar("formFilter",F,[["active","In progress"],["done","Completed / cancelled"],["all","All"]])+'</div>'
-      + '<div class="card"><div class="scroll"><table><thead><tr><th>Date</th><th>Company</th><th>For</th><th>Stage</th><th>Handled by</th><th class="num">Fee</th><th class="num"></th></tr></thead><tbody>'
-      + rows+'</tbody></table></div></div>';
-  }
-  function openFormationModal(id){
-    var x = id ? state.formations[id] : { date:todayISO(), with:"", applicant:"", companyName:"", jurisdiction:"", activity:"", stage:"enquiry",
-      licenceNo:"", licenceDate:"", fee:"", assignee:cloud.email||"", notes:"" };
-    openModal({ title:id?"Edit company formation":"Add company formation", wide:true,
-      body:'<div class="fgrid">'
-        + fldSel("with","For (client or proposed client)", x.with||"", partyOptions(!!id))
-        + fld("applicant","…or applicant name", x.applicant, 'placeholder="if not a client / proposed client yet"')
-        + fld("companyName","Proposed company name", x.companyName, 'placeholder="e.g. Sehaz Pro Traders FZE"', "", true)
-        + '<label class="fld">Jurisdiction<input name="jurisdiction" list="jurList" value="'+esc(x.jurisdiction||"")+'" placeholder="Free zone or mainland"></label>'
-        + '<datalist id="jurList">'+JURISDICTIONS.map(function(j){ return '<option value="'+esc(j)+'">'; }).join("")+'</datalist>'
-        + fld("activity","Business activity", x.activity, 'placeholder="e.g. General trading"')
-        + fldSel("stage","Stage", x.stage||"enquiry", FORM_STAGES)
-        + fld("date","Date", recDate(x), 'type="date" required', "started")
-        + fld("licenceNo","Licence number", x.licenceNo) + fld("licenceDate","Licence issue date", x.licenceDate, 'type="date"')
-        + fld("fee","Fee (AED)", x.fee, 'type="number" min="0" step="0.01"')
-        + fldSel("assignee","Handled by", x.assignee||"", [["","— Not assigned —"]].concat(teamOptions()))
-        + fldTa("notes","Notes", x.notes)
-        + '</div>',
-      onSave:function(form){
-        var fd=new FormData(form), now=Date.now();
-        if(!fd.get("with") && !(fd.get("applicant")||"").trim() && !(fd.get("companyName")||"").trim()){ toast("Pick who it’s for, or enter the applicant or company name"); return; }
-        var nid=id||("f-"+uid()), st=fd.get("stage")||"enquiry", changed= id && st!==(x.stage||"enquiry");
-        store.set("formations", nid, Object.assign({}, x, { id:nid, with:fd.get("with")||"", applicant:(fd.get("applicant")||"").trim(),
-          companyName:(fd.get("companyName")||"").trim(), jurisdiction:(fd.get("jurisdiction")||"").trim(), activity:(fd.get("activity")||"").trim(),
-          stage:st, date:fd.get("date")||todayISO(), licenceNo:(fd.get("licenceNo")||"").trim(), licenceDate:fd.get("licenceDate")||"",
-          fee:num(fd.get("fee")), assignee:fd.get("assignee")||"", notes:(fd.get("notes")||"").trim(),
-          stageAt: changed ? now : (x.stageAt||null), stageBy: changed ? (cloud.email||"") : (x.stageBy||""),
-          createdAt:x.createdAt||now, createdBy:x.createdBy||cloud.email||"", updatedAt:now }));
-        closeModal(); toast(id?"Company formation updated":"Company formation added");
-      } });
-  }
-  document.addEventListener("change", function(e){
-    var sel=e.target.closest && e.target.closest("[data-formstage]");
-    if(!sel) return;
-    var x=state.formations[sel.dataset.formstage]; if(!x || x.stage===sel.value) return;
-    store.set("formations", x.id, Object.assign({}, x, { stage:sel.value, stageAt:Date.now(), stageBy:cloud.email||"", updatedAt:Date.now() }));
-    toast("Stage: "+FORM_STAGE_LABEL[sel.value]);
-  });
-
   /* ---- Meetings ---- */
   function viewMeetings(){
     var F=state.meetFilter, today=todayISO(), all=Object.keys(state.meetings).map(function(k){ return state.meetings[k]; });
@@ -2583,13 +2503,6 @@
       toast("Proposal marked "+v);
     },
     proposalToAssignment:function(el){ proposalToAssignment(el.dataset.id); },
-    addFormation:function(){ openFormationModal(null); },
-    editFormation:function(el){ openFormationModal(el.dataset.id); },
-    delFormation:function(el){
-      var x=state.formations[el.dataset.id]; if(!x) return;
-      confirmDialog({ title:"Delete company formation?", body:"Delete <b>"+esc(x.companyName||x.applicant||"this formation")+"</b>?", danger:true, okLabel:"Delete",
-        onOk:function(){ store.del("formations", x.id); toast("Company formation deleted"); } });
-    },
     addMeeting:function(){ openMeetingModal(null); },
     addMeetingFor:function(el){ openMeetingModal(null, { with:el.dataset.ref }); },
     addProposalFor:function(el){ openProposalModal(null, el.dataset.ref); },
