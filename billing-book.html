@@ -922,6 +922,7 @@
   /* ============ Domain logic ============ */
   function assignmentAppliesIn(a, sel){
     if(!a || !a.active) return false;
+    if(!a.startMonth) return false;   /* no start month yet (e.g. imported without one): nothing to bill until it's set */
     if(a.startMonth && sel < a.startMonth) return false;
     if(a.endMonth && sel > a.endMonth) return false;
     var base = a.startMonth || sel;
@@ -1024,12 +1025,22 @@
     };
   }
 
+  function invCovers(inv){
+    var ids=[]; if(inv.assignmentId) ids.push(inv.assignmentId);
+    String(inv.allAssignmentIds||"").split(/[,\s]+/).forEach(function(x){ if(x && ids.indexOf(x)<0) ids.push(x); });
+    return ids;
+  }
   function dashboardRows(sel){
-    var rows=[], seen={};
+    var rows=[], seen={}, covered={};
+    Object.keys(state.invoices).forEach(function(k){
+      var inv=state.invoices[k];
+      if(inv.periodKey===sel && k!==invId(inv.assignmentId||"", sel)) invCovers(inv).forEach(function(aid){ covered[aid]=k; });
+    });
     Object.keys(state.assignments).forEach(function(aid){
       var a=state.assignments[aid];
       if(assignmentAppliesIn(a, sel)){
         var id=invId(aid, sel);
+        if(!state.invoices[id] && covered[aid]) return;   /* already billed on another invoice this month */
         rows.push({ id:id, assignment:a, client:state.clients[a.clientId]||null, invoice:state.invoices[id]||null });
         seen[id]=1;
       }
@@ -1592,7 +1603,7 @@
       var c=state.clients[id];
       var acount=Object.keys(state.assignments).filter(function(k){ return state.assignments[k].clientId===id; }).length;
       return '<tr>'
-        + '<td class="cli">'+esc(c.name)+ (c.contact?'<div class="sub2">'+esc(c.contact)+'</div>':'')
+        + '<td class="cli">'+esc(c.name)+ (c.flag?' <span class="pill pending" title="'+esc(c.flag)+'">to confirm</span>':'') + (c.contact?'<div class="sub2">'+esc(c.contact)+'</div>':'')
         +   (recDate(c,"since")?'<div class="sub2">Since '+esc(fmtDate(recDate(c,"since")))+'</div>':'') + clientTaskLink(id)
         +   (function(){ var n=partyCounts("c:"+id); return (n.meetings||n.proposals) ? '<div class="sub2">'+partyLinks("c:"+id)+'</div>' : ''; })()
         +   (c.fromProspect && state.prospects[c.fromProspect] ? '<div class="sub2">From proposed client · '+esc(fmtDate(recDate(state.prospects[c.fromProspect])))+'</div>' : '') +'</td>'
@@ -2825,11 +2836,13 @@
       body:'<div class="fgrid">'
         + fld("name","Client name", c.name, 'required placeholder="Registered / trading name"', "", true)
         + fld("since","Client since", recDate(c,"since"), 'type="date"')
+        + (c.flag ? '<input type="hidden" name="clearFlag" value=""><div class="fld full"><span class="vnote" style="display:block">'+esc(c.flag)+' <button type="button" class="btn sm" style="margin-left:8px" onclick="this.form.clearFlag.value=\'1\';this.closest(\'.fld\').remove()">Confirmed</button></span></div>' : '')
         + fld("contact","Contact person", c.contact, "")
         + fld("phone","Phone", c.phone, "")
         + fld("email","Email", c.email, 'type="email"')
         + fld("trn","Client TRN", (c.trn||c.gstin||""), 'placeholder="leave blank for “Unregistered”"')
         + fldTa("address","Billing address", c.address)
+        + fldTa("notes","Notes", c.notes)
         + '</div>'
         + compFormHTML(c),
       onSave:function(form){
@@ -2854,6 +2867,7 @@
           address:(fd.get("address")||"").trim(),
           vat:{ on:!!fd.get("vatOn"), period:fd.get("vatPeriod")||"quarterly", firstEnd:fd.get("vatFirstEnd")||"" },
           ct:{ on:!!fd.get("ctOn") }, audit:{ on:!!fd.get("auditOn") }, fyEnd:fd.get("fyEnd")||"",
+          notes:(fd.get("notes")||"").trim(), flag: fd.get("clearFlag") ? "" : (c.flag||""),
           ia:readCustomComp(fd,"ia"), aml:readCustomComp(fd,"aml"),
           acct:{ on:!!fd.get("acctOn"), period:fd.get("acctPeriod")||"monthly", firstEnd:fd.get("acctFirstEnd")||"", dueDays:Math.max(0, parseInt(fd.get("acctDueDays"),10)||0) },
           others:others, other:null,
