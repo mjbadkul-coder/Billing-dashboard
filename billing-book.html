@@ -337,6 +337,14 @@
   .ctag{ display:inline-block; font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
     padding:2px 6px; border-radius:5px; background:var(--accent-soft); color:var(--accent); }
   .filters{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:16px; }
+  .srchbar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:-6px 0 16px; }
+  .srch{ position:relative; flex:1 1 260px; max-width:420px; }
+  .srch svg{ position:absolute; left:11px; top:50%; width:15px; height:15px; transform:translateY(-50%); color:var(--ink-faint); pointer-events:none; }
+  .srch input{ width:100%; padding:9px 12px 9px 34px; border:1px solid var(--line-strong); border-radius:9px; background:var(--surface);
+    color:var(--ink); font:inherit; font-size:13.5px; }
+  .srch input:focus{ outline:2px solid var(--accent-soft); border-color:var(--accent); }
+  .srchcount{ font-size:12px; color:var(--ink-faint); }
+  tr.srch-hide, .card.srch-hide{ display:none; }
   .filters select{ width:auto; padding:6px 8px; font-size:12.5px; }
   .chips{ display:inline-flex; border:1px solid var(--line-strong); border-radius:8px; overflow:hidden; background:var(--surface); }
   .chips button{ border:0; border-right:1px solid var(--line); background:transparent; color:var(--ink-mute); font-size:12.5px;
@@ -423,9 +431,6 @@
     <button class="navbtn" data-act="nav" data-view="tasks"><span class="dot"></span>Tasks</button>
     <button class="navbtn" data-act="nav" data-view="reports"><span class="dot"></span>Reports</button>
     <button class="navbtn" data-act="nav" data-view="settings"><span class="dot"></span>Settings</button>
-    <button class="navbtn asstbtn" data-act="assistant" id="asstRail" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Assistant
-    </button>
     <button class="navbtn signout" data-act="cloudSignOut" id="signOutBtn" hidden title="Sign out">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Sign out
     </button>
@@ -1225,6 +1230,7 @@
     syncFab();
     if(!state.ready){ return; }
     var v=state.view;
+    var ae=document.activeElement, keepSearch = ae && ae.getAttribute && ae.getAttribute("data-search")===v ? [ae.selectionStart, ae.selectionEnd] : null;
     if(v==="dashboard") $app.innerHTML = viewDashboard();
     else if(v==="clients") $app.innerHTML = viewClients();
     else if(v==="assignments") $app.innerHTML = viewAssignments();
@@ -1234,7 +1240,61 @@
     else if(v==="settings"){ $app.innerHTML = viewSettings(); wireSettings(); }
     var bn=datafileBanner();
     if(bn && !(v==="settings" && settingsTab==="data")) $app.insertAdjacentHTML("afterbegin", bn);
+    mountSearch(v);
+    if(keepSearch){ var si=$app.querySelector('[data-search="'+v+'"]'); if(si){ si.focus(); try{ si.setSelectionRange(keepSearch[0], keepSearch[1]); }catch(e){} } }
   }
+
+  /* ---- Search box on each list tab ----
+     Filters what's on screen as you type (client name, assignment, invoice no., task text, anything
+     shown in the row). It hides non-matching rows rather than re-drawing, so typing never loses focus. */
+  var SEARCH_TABS = { dashboard:"Search this month’s invoices — client, assignment, invoice no.…", clients:"Search clients — name, contact, email, phone, TRN…",
+    assignments:"Search assignments — client or work…", compliance:"Search deadlines — client, VAT, CT, audit…",
+    tasks:"Search tasks — text, client, person…", reports:"Search clients in the reports…" };
+  var SEARCH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+  state.search = {};
+  function mountSearch(v){
+    if(!SEARCH_TABS[v] || !$app.querySelector("table")) return;
+    var ph=$app.querySelector(".phead"); if(!ph) return;
+    ph.insertAdjacentHTML("afterend", '<div class="srchbar"><label class="srch">'+SEARCH_SVG
+      + '<input type="search" data-search="'+v+'" placeholder="'+esc(SEARCH_TABS[v])+'" aria-label="Search" autocomplete="off" value="'+esc(state.search[v]||"")+'"></label>'
+      + '<span class="srchcount" id="srchCount"></span></div>');
+    applySearch(v);
+  }
+  function applySearch(v){
+    var q=String(state.search[v]||"").toLowerCase().trim(), words=q ? q.split(/\s+/) : [];
+    var hit=function(t){ t=t.toLowerCase(); for(var i=0;i<words.length;i++) if(t.indexOf(words[i])<0) return false; return true; };
+    var shown=0, total=0;
+    Array.prototype.forEach.call($app.querySelectorAll(".card"), function(card){
+      var tbl=card.querySelector("table:not([data-nosearch])"); card.classList.remove("srch-hide");
+      if(!tbl) return;
+      var h2=card.querySelector(".card-h h2"), groupHit = v==="assignments" && h2 && words.length && hit(h2.textContent);
+      var vis=0;
+      Array.prototype.forEach.call(tbl.querySelectorAll("tbody tr"), function(tr){
+        if(tr.querySelector(".empty") || tr.classList.contains("srch-none")){ tr.classList.toggle("srch-hide", !!words.length); return; }
+        total++;
+        var ok = !words.length || groupHit || hit(tr.textContent);
+        tr.classList.toggle("srch-hide", !ok); if(ok){ vis++; shown++; }
+      });
+      var none=tbl.querySelector("tr.srch-none");
+      if(words.length && !vis && v!=="assignments"){
+        if(!none){ var cols=(tbl.querySelector("thead tr")||{children:[1]}).children.length;
+          tbl.querySelector("tbody").insertAdjacentHTML("beforeend",'<tr class="srch-none"><td colspan="'+cols+'"><div class="empty" style="padding:22px"><p>Nothing matches “'+esc(q)+'”.</p></div></td></tr>'); }
+        else none.classList.remove("srch-hide");
+      } else if(none) none.remove();
+      if(v==="assignments" && words.length && !vis) card.classList.add("srch-hide");
+    });
+    var c=document.getElementById("srchCount");
+    if(c) c.textContent = words.length ? (shown ? shown+" of "+total+" shown" : "No matches") : "";
+  }
+  document.addEventListener("input", function(e){
+    var el=e.target.closest && e.target.closest("[data-search]");
+    if(!el) return;
+    state.search[el.dataset.search]=el.value; applySearch(el.dataset.search);
+  });
+  document.addEventListener("keydown", function(e){
+    var el=e.target.closest && e.target.closest("[data-search]");
+    if(el && e.key==="Escape" && el.value){ e.stopPropagation(); el.value=""; state.search[el.dataset.search]=""; applySearch(el.dataset.search); }
+  }, true);
   function firstRunNeeded(){ return Object.keys(state.clients).length===0 && Object.keys(state.assignments).length===0 && Object.keys(state.invoices).length===0; }
 
   /* ---- Dashboard ---- */
@@ -1803,7 +1863,7 @@
     }).join("");
     var monthlyCard='<div class="card"><div class="card-h"><h2>Monthly pivot — '+esc(fyPretty(fy))+'</h2>'
       + '<button class="btn sm" data-act="expPivotM">Export to Excel</button></div>'
-      + '<div class="scroll"><table><thead><tr><th>Month</th><th class="num">Invoices</th><th class="num">Billed</th><th class="num">Collected</th><th class="num">Outstanding</th></tr></thead>'
+      + '<div class="scroll"><table data-nosearch><thead><tr><th>Month</th><th class="num">Invoices</th><th class="num">Billed</th><th class="num">Collected</th><th class="num">Outstanding</th></tr></thead>'
       + '<tbody>'+mrows+'</tbody>'
       + '<tfoot><tr><td>Total</td><td class="num">'+tI+'</td><td class="num">'+esc(money(tB))+'</td><td class="num">'+esc(money(tC))+'</td><td class="num">'+esc(money(tB-tC))+'</td></tr></tfoot>'
       + '</table></div></div>';
