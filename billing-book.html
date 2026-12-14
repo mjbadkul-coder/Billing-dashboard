@@ -445,13 +445,13 @@
       <b>Billing Book</b>
     </div>
     <button class="navbtn" data-act="nav" data-view="dashboard"><span class="dot"></span>Dashboard</button>
-    <button class="navbtn" data-act="nav" data-view="clients"><span class="dot"></span>Clients</button>
     <button class="navbtn" data-act="nav" data-view="prospects"><span class="dot"></span>Proposed clients</button>
+    <button class="navbtn" data-act="nav" data-view="meetings"><span class="dot"></span>Meetings</button>
     <button class="navbtn" data-act="nav" data-view="proposals"><span class="dot"></span>Proposals</button>
+    <button class="navbtn" data-act="nav" data-view="clients"><span class="dot"></span>Existing clients</button>
     <button class="navbtn" data-act="nav" data-view="formations"><span class="dot"></span>Company formation</button>
     <button class="navbtn" data-act="nav" data-view="assignments"><span class="dot"></span>Assignments</button>
     <button class="navbtn" data-act="nav" data-view="compliance"><span class="dot"></span>Compliance</button>
-    <button class="navbtn" data-act="nav" data-view="meetings"><span class="dot"></span>Meetings</button>
     <button class="navbtn" data-act="nav" data-view="tasks"><span class="dot"></span>Tasks</button>
     <button class="navbtn" data-act="nav" data-view="reports"><span class="dot"></span>Reports</button>
     <button class="navbtn" data-act="nav" data-view="settings"><span class="dot"></span>Settings</button>
@@ -588,7 +588,7 @@
   var state = {
     clients:{}, assignments:{}, invoices:{}, compliance:{}, tasks:{}, prospects:{}, proposals:{}, meetings:{}, formations:{}, settings:Object.assign({}, DEFAULT_SETTINGS),
     compType:"all", compRange:"open", compClient:"",
-    taskFilter:"open", taskWho:"", taskClient:"", prosFilter:"open", propFilter:"all", meetFilter:"scheduled", formFilter:"active",
+    taskFilter:"open", taskWho:"", taskClient:"", prosFilter:"open", propFilter:"all", meetFilter:"scheduled", formFilter:"active", meetParty:"", propParty:"",
     view:"dashboard", selMonth: ym(todayISO()), repFy: curFy(), ready:false
   };
   var $app = document.getElementById("app");
@@ -1053,8 +1053,10 @@
   var COMP_SHORT = { vat:"VAT", ct:"CT", audit:"Audit", ia:"Internal audit", aml:"AML" };
   /* Internal audit and AML: the firm sets the cycle, the first period end and how many days after
      each period end it falls due (weekends / listed holidays move it to the next working day). */
-  var CYCLE_MONTHS = { monthly:1, quarterly:3, halfyearly:6, annually:12 };
-  var CYCLE_LABEL = { monthly:"Monthly", quarterly:"Quarterly", halfyearly:"Half-yearly", annually:"Annually" };
+  var CYCLE_MONTHS = { monthly:1, quarterly:3, halfyearly:6, annually:12, onetime:0 };
+  var CYCLE_LABEL = { monthly:"Monthly", quarterly:"Quarterly", halfyearly:"Half-yearly", annually:"Annually", onetime:"One-time" };
+  var CUSTOM_CYCLES = { ia:[["monthly","Monthly"],["quarterly","Quarterly"],["annually","Annually"]],
+                        aml:[["monthly","Monthly"],["quarterly","Quarterly"],["onetime","One-time"]] };
   var CUSTOM_COMP = ["ia","aml"];
   function customDueDate(periodEnd, days, hol){
     var raw=addDaysISO(lastDayOf(periodEnd), Math.max(0, parseInt(days,10)||0));
@@ -1093,7 +1095,9 @@
   function compId(cid,type,pe){ return cid+"__"+type+"__"+pe; }
   function periodLabel(type, pe, period){
     if(CUSTOM_COMP.indexOf(type)>=0){
-      var n=CYCLE_MONTHS[period]||12;
+      var n=CYCLE_MONTHS[period];
+      if(n===0) return "One-time · "+monthShort(pe);
+      n=n||12;
       if(n===1) return monthShort(pe);
       if(n===12) return "Year ended "+fmtDate(lastDayOf(pe));
       var s0=addMonths(pe,-(n-1)), x=monthShort(s0).split(" "), y=monthShort(pe).split(" ");
@@ -1127,7 +1131,9 @@
       CUSTOM_COMP.forEach(function(t){
         var o=c[t];
         if(!(o && o.on && /^\d{4}-\d{2}$/.test(o.firstEnd||""))) return;
-        var stepM=CYCLE_MONTHS[o.period]||12, pe2=o.firstEnd;
+        var stepM=CYCLE_MONTHS[o.period], pe2=o.firstEnd;
+        if(stepM===0){ var d1=customDueDate(pe2, o.dueDays, hol); if(d1.due<=horizon) push(t,pe2,d1,"onetime"); return; }
+        stepM=stepM||12;
         for(var k=0;k<400;k++){ var d3=customDueDate(pe2, o.dueDays, hol); if(d3.due>horizon) break; push(t,pe2,d3,o.period||"annually"); pe2=addMonths(pe2,stepM); }
       });
       if(/^\d{4}-\d{2}$/.test(c.fyEnd||"")){
@@ -1299,7 +1305,7 @@
   /* ---- Search box on each list tab ----
      Filters what's on screen as you type (client name, assignment, invoice no., task text, anything
      shown in the row). It hides non-matching rows rather than re-drawing, so typing never loses focus. */
-  var SEARCH_TABS = { dashboard:"Search this month’s invoices — client, assignment, invoice no.…", clients:"Search clients — name, contact, email, phone, TRN…",
+  var SEARCH_TABS = { dashboard:"Search this month’s invoices — client, assignment, invoice no.…", clients:"Search existing clients — name, contact, email, phone, TRN…",
     assignments:"Search assignments — client or work…", compliance:"Search deadlines — client, VAT, CT, audit…",
     tasks:"Search tasks — text, client, person…", reports:"Search clients in the reports…",
     prospects:"Search proposed clients — name, contact, source…", proposals:"Search proposals — client, service…",
@@ -1510,7 +1516,7 @@
   /* ---- Clients ---- */
   function viewClients(){
     var ids=Object.keys(state.clients).sort(function(a,b){ return (state.clients[a].name||"").toLowerCase()<(state.clients[b].name||"").toLowerCase()?-1:1; });
-    var head='<div class="phead"><div><h1>Clients</h1><p>'+ids.length+' client'+(ids.length===1?"":"s")+' on your books.</p></div>'
+    var head='<div class="phead"><div><h1>Existing clients</h1><p>'+ids.length+' client'+(ids.length===1?"":"s")+' on your books.</p></div>'
       + '<button class="btn primary" data-act="addClient">Add client</button></div>';
     if(!ids.length){
       return head + '<div class="card"><div class="empty"><h2>No clients yet</h2><p>Add a client, then attach the assignments you invoice them for.</p>'
@@ -1521,7 +1527,9 @@
       var acount=Object.keys(state.assignments).filter(function(k){ return state.assignments[k].clientId===id; }).length;
       return '<tr>'
         + '<td class="cli">'+esc(c.name)+ (c.contact?'<div class="sub2">'+esc(c.contact)+'</div>':'')
-        +   (recDate(c,"since")?'<div class="sub2">Since '+esc(fmtDate(recDate(c,"since")))+'</div>':'') + clientTaskLink(id) +'</td>'
+        +   (recDate(c,"since")?'<div class="sub2">Since '+esc(fmtDate(recDate(c,"since")))+'</div>':'') + clientTaskLink(id)
+        +   (function(){ var n=partyCounts("c:"+id); return (n.meetings||n.proposals) ? '<div class="sub2">'+partyLinks("c:"+id)+'</div>' : ''; })()
+        +   (c.fromProspect && state.prospects[c.fromProspect] ? '<div class="sub2">From proposed client · '+esc(fmtDate(recDate(state.prospects[c.fromProspect])))+'</div>' : '') +'</td>'
         + '<td>'+(c.email?esc(c.email):'<span class="muted">—</span>')+ (c.phone?'<div class="sub2">'+esc(c.phone)+'</div>':'') +'</td>'
         + '<td class="mono">'+(clientTRN(c)?esc(clientTRN(c)):'<span class="muted">—</span>')+'</td>'
         + '<td>'+compTags(c)+'</td>'
@@ -1856,6 +1864,35 @@
     if(p.status==="converted" && p.clientId && state.clients[p.clientId]) return state.clients[p.clientId].name;
     return p.name+" (prospect)";
   }
+  /* Does a record's party (c:… / p:…) belong to the same firm as `want`? A proposed client and the
+     existing client it became count as one, so their meetings and proposals stay together. */
+  function samePartyRef(ref, want){
+    if(!ref || !want) return false;
+    if(ref===want) return true;
+    function cid(r){ if(r.slice(0,2)==="c:") return r.slice(2); var p=state.prospects[r.slice(2)]; return p && p.clientId ? p.clientId : null; }
+    var a=cid(ref), b=cid(want);
+    return !!(a && b && a===b);
+  }
+  function partyCounts(ref){
+    var m=0, q=0;
+    Object.keys(state.meetings).forEach(function(k){ if(samePartyRef(state.meetings[k].with, ref)) m++; });
+    Object.keys(state.proposals).forEach(function(k){ if(samePartyRef(state.proposals[k].to, ref)) q++; });
+    return { meetings:m, proposals:q };
+  }
+  function partyLinks(ref){
+    var n=partyCounts(ref);
+    return '<a href="#" data-act="partyMeetings" data-ref="'+esc(ref)+'">'+n.meetings+' meeting'+(n.meetings===1?"":"s")+'</a> · '
+      + '<a href="#" data-act="partyProposals" data-ref="'+esc(ref)+'">'+n.proposals+' proposal'+(n.proposals===1?"":"s")+'</a>';
+  }
+  function partyLink(ref){
+    if(!ref) return "";
+    return '<a href="#" data-act="openParty" data-ref="'+esc(ref)+'">'+esc(partyName(ref))+'</a>';
+  }
+  function partyBanner(key, label){
+    var ref=state[key]; if(!ref) return "";
+    return '<div class="vnote" style="margin:-4px 0 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--accent-soft);color:var(--accent)">'
+      + '<span>'+esc(label)+' with <b>'+esc(partyName(ref))+'</b> only</span><button class="btn sm" data-act="clearParty" data-k="'+key+'">Show all</button></div>';
+  }
   function partyOptions(includeConvertedProspects){
     var out=[["","— None —"]];
     clientOptionsSorted().forEach(function(o){ out.push(["c:"+o[0], o[1]]); });
@@ -1885,23 +1922,23 @@
       .sort(function(a,b){ var da=recDate(a), db=recDate(b); return da!==db ? (da<db?1:-1) : (b.createdAt||0)-(a.createdAt||0); });
     var rows=list.length ? list.map(function(p){
       var st=p.status||"open";
-      var props=Object.keys(state.proposals).filter(function(k){ return state.proposals[k].to==="p:"+p.id; }).length;
-      var meets=Object.keys(state.meetings).filter(function(k){ return state.meetings[k].with==="p:"+p.id; }).length;
       return '<tr>'
         + '<td class="cli">'+esc(p.name)+(p.contact?'<div class="sub2">'+esc(p.contact)+'</div>':'')
-        +   '<div class="tmeta"><b>'+esc(fmtDate(recDate(p)))+'</b> · '+recBy(p)+(st==="converted"&&p.clientId?' · now client <a href="#" data-act="nav" data-view="clients">'+esc(partyName("c:"+p.clientId))+'</a>':'')+'</div></td>'
+        +   '<div class="tmeta"><b>'+esc(fmtDate(recDate(p)))+'</b> · '+recBy(p)+(st==="converted"&&p.clientId?' · now existing client '+partyLink("c:"+p.clientId):'')+'</div></td>'
         + '<td>'+(p.email?esc(p.email):'<span class="muted">—</span>')+(p.phone?'<div class="sub2">'+esc(p.phone)+'</div>':'')+'</td>'
         + '<td>'+(p.source?esc(p.source):'<span class="muted">—</span>')+(p.notes?'<div class="sub2">'+esc(p.notes)+'</div>':'')+'</td>'
-        + '<td class="num">'+props+' / '+meets+'</td>'
+        + '<td>'+partyLinks("p:"+p.id)+'</td>'
         + '<td><span class="pill '+({open:"raised",converted:"received",lost:"toraise"}[st])+'">'+esc(PROSPECT_ST[st])+'</span></td>'
         + '<td class="num"><div class="rowbtns">'
-        + (st==="open"?'<button class="btn sm primary" data-act="convertProspect" data-id="'+esc(p.id)+'">Convert to client</button>':'')
+        + (st==="open"?'<button class="btn sm" data-act="addMeetingFor" data-ref="p:'+esc(p.id)+'">+ Meeting</button>'
+            + '<button class="btn sm" data-act="addProposalFor" data-ref="p:'+esc(p.id)+'">+ Proposal</button>'
+            + '<button class="btn sm primary" data-act="convertProspect" data-id="'+esc(p.id)+'">Make existing client</button>':'')
         + '<button class="btn sm" data-act="editProspect" data-id="'+esc(p.id)+'">Edit</button>'
         + '<button class="btn sm danger" data-act="delProspect" data-id="'+esc(p.id)+'">Delete</button>'
         + '</div></td></tr>';
     }).join("") : '<tr><td colspan="6"><div class="empty" style="padding:30px"><p>None here.</p></div></td></tr>';
     return head + '<div class="filters">'+chipBar("prosFilter",F,[["open","Open"],["converted","Converted"],["lost","Lost"],["all","All"]])+'</div>'
-      + '<div class="card"><div class="scroll"><table><thead><tr><th>Proposed client</th><th>Contact</th><th>Source / notes</th><th class="num">Proposals / meetings</th><th>Status</th><th class="num"></th></tr></thead><tbody>'
+      + '<div class="card"><div class="scroll"><table><thead><tr><th>Proposed client</th><th>Contact</th><th>Source / notes</th><th>History</th><th>Status</th><th class="num"></th></tr></thead><tbody>'
       + rows+'</tbody></table></div></div>';
   }
   function openProspectModal(id){
@@ -1933,7 +1970,7 @@
     store.set("clients", cid, { id:cid, name:p.name, contact:p.contact||"", phone:p.phone||"", email:p.email||"", trn:"", address:"",
       vat:{ on:false, period:"quarterly", firstEnd:"" }, ct:{ on:false }, audit:{ on:false }, fyEnd:"", createdAt:now, createdBy:cloud.email||"", fromProspect:pid });
     store.set("prospects", pid, Object.assign({}, p, { status:"converted", clientId:cid, convertedAt:now, convertedBy:cloud.email||"" }));
-    toast(p.name+" is now a client");
+    toast(p.name+" is now an existing client");
     if(then) then(cid);
   }
 
@@ -1947,16 +1984,18 @@
       + '<button class="btn primary" data-act="addProposal">Add proposal</button></div></div>';
     var sums={ sent:0, accepted:0, rejected:0 };
     all.forEach(function(x){ var a=num(x.amount)*(x.frequency&&x.frequency!=="onetime"?FREQ_PER_YEAR[x.frequency]:1); sums[x.status||"sent"]+=a; });
-    var list=all.filter(function(x){ return F==="all" || (x.status||"sent")===F; })
+    var list=all.filter(function(x){ return (F==="all" || (x.status||"sent")===F) && (!state.propParty || samePartyRef(x.to, state.propParty)); })
       .sort(function(a,b){ return (b.dateSent||"")<(a.dateSent||"")?-1:(b.dateSent||"")>(a.dateSent||"")?1:(b.createdAt||0)-(a.createdAt||0); });
     var rows=list.length ? list.map(function(x){
       var st=x.status||"sent";
       var seg='<div class="seg">'+PROPOSAL_ST.map(function(o){
         return '<button class="'+(st===o[0]?"on s-"+o[0]:"")+'" data-act="proposalStatus" data-id="'+esc(x.id)+'" data-v="'+o[0]+'">'+esc(o[1])+'</button>'; }).join("")+'</div>';
-      var mk = st==="accepted" && !x.assignmentId ? '<button class="btn sm primary" data-act="proposalToAssignment" data-id="'+esc(x.id)+'">Add as assignment</button>' : '';
+      var openProspect = x.to && x.to.slice(0,2)==="p:" && state.prospects[x.to.slice(2)] && state.prospects[x.to.slice(2)].status!=="converted";
+      var mk = (st==="accepted" && openProspect ? '<button class="btn sm" data-act="convertProspect" data-id="'+esc(x.to.slice(2))+'">Make existing client</button>' : '')
+        + (st==="accepted" && !x.assignmentId ? '<button class="btn sm primary" data-act="proposalToAssignment" data-id="'+esc(x.id)+'">Add as assignment</button>' : '');
       return '<tr>'
         + '<td class="mono">'+(x.dateSent?esc(fmtDate(x.dateSent)):'<span class="muted">—</span>')+'</td>'
-        + '<td class="cli">'+esc(partyName(x.to)||"—")+'</td>'
+        + '<td class="cli">'+(x.to?partyLink(x.to):"—")+'</td>'
         + '<td><div class="ttext" style="font-weight:500">'+esc(x.title)+'</div>'
         +   '<div class="tmeta">'+recBy(x)+(x.statusAt&&st!=="sent"?' · '+esc(st==="accepted"?"Accepted":"Rejected")+' '+stamp(x.statusBy,x.statusAt):'')
         +   (x.assignmentId&&state.assignments[x.assignmentId]?' · <a href="#" data-act="nav" data-view="assignments">on Assignments</a>':'')+'</div>'
@@ -1968,7 +2007,7 @@
     }).join("") : '<tr><td colspan="5"><div class="empty" style="padding:30px"><p>None here.</p></div></td></tr>';
     var tot='<div class="card"><div class="foot-tot"><span>Sent, awaiting reply <b>'+esc(money(sums.sent))+'</b> a year</span>'
       + '<span>Accepted <b>'+esc(money(sums.accepted))+'</b> a year</span><span>Rejected <b>'+esc(money(sums.rejected))+'</b> a year</span></div></div>';
-    return head + '<div class="filters">'+chipBar("propFilter",F,[["all","All"],["sent","Sent"],["accepted","Accepted"],["rejected","Rejected"]])+'</div>'
+    return head + partyBanner("propParty","Proposals") + '<div class="filters">'+chipBar("propFilter",F,[["all","All"],["sent","Sent"],["accepted","Accepted"],["rejected","Rejected"]])+'</div>'
       + '<div class="card"><div class="scroll"><table><thead><tr><th>Sent</th><th>To</th><th>Proposal</th><th class="num">Fee</th><th class="num">Status</th></tr></thead><tbody>'
       + rows+'</tbody></table></div></div>' + tot;
   }
@@ -2090,7 +2129,7 @@
       + '<button class="btn primary" data-act="addMeeting">Add meeting</button></div>';
     if(!all.length) return head+'<div class="card"><div class="empty"><h2>No meetings yet</h2><p>Add a meeting with its date, who it’s with and who’s attending. Switch it to <b>Completed</b> afterwards and note the outcome.</p>'
       + '<button class="btn primary" data-act="addMeeting">Add meeting</button></div></div>';
-    var list=all.filter(function(m){ return F==="all" || (m.status||"scheduled")===F; }).sort(function(a,b){
+    var list=all.filter(function(m){ return (F==="all" || (m.status||"scheduled")===F) && (!state.meetParty || samePartyRef(m.with, state.meetParty)); }).sort(function(a,b){
       var ka=(a.date||"")+" "+(a.time||""), kb=(b.date||"")+" "+(b.time||"");
       return F==="completed" ? (ka<kb?1:-1) : (ka<kb?-1:1);
     });
@@ -2103,23 +2142,24 @@
       return '<tr>'
         + '<td class="due'+(past?" over":"")+'"><b>'+(m.date?esc(fmtDate(m.date)):'—')+'</b>'+(m.time?'<div class="sub2">'+esc(fmtTime(m.time))+'</div>':'')+(past?'<div class="sub2" style="color:var(--s-overdue)">passed — mark completed?</div>':'')+'</td>'
         + '<td><div class="ttext">'+esc(m.title)+'</div>'
-        +   (m.with?'<div class="sub2">With <b>'+esc(partyName(m.with))+'</b></div>':'')
+        +   (m.with?'<div class="sub2">With <b>'+partyLink(m.with)+'</b></div>':'')
         +   (m.agenda?'<div class="sub2">Agenda: '+esc(m.agenda)+'</div>':'')
         +   (st==="completed"&&m.outcome?'<div class="sub2" style="color:var(--ink-mute)">Outcome: '+esc(m.outcome)+'</div>':'')
         +   '<div class="tmeta">'+recBy(m)+(st==="completed"&&m.completedAt?' · Completed '+stamp(m.completedBy,m.completedAt):'')+'</div></td>'
         + '<td>'+(who?esc(who):'<span class="muted">—</span>')+'</td>'
         + '<td class="num"><div class="rowbtns">'+seg
+        + (m.with ? '<button class="btn sm" data-act="addProposalFor" data-ref="'+esc(m.with)+'">+ Proposal</button>' : '')
         + '<button class="btn sm" data-act="editMeeting" data-id="'+esc(m.id)+'">Edit</button>'
         + '<button class="btn sm danger" data-act="delMeeting" data-id="'+esc(m.id)+'">Delete</button></div></td></tr>';
     }).join("") : '<tr><td colspan="4"><div class="empty" style="padding:30px"><p>None here.</p></div></td></tr>';
-    return head + '<div class="filters">'+chipBar("meetFilter",F,[["scheduled","Scheduled"],["completed","Completed"],["all","All"]])+'</div>'
+    return head + partyBanner("meetParty","Meetings") + '<div class="filters">'+chipBar("meetFilter",F,[["scheduled","Scheduled"],["completed","Completed"],["all","All"]])+'</div>'
       + '<div class="card"><div class="scroll"><table><thead><tr><th>When</th><th>Meeting</th><th>Team attending</th><th class="num">Status</th></tr></thead><tbody>'
       + rows+'</tbody></table></div></div>';
   }
   function fmtTime(t){ var p=String(t).split(":"), h=+p[0], m=p[1]||"00"; return ((h%12)||12)+":"+m+" "+(h<12?"am":"pm"); }
   function openMeetingModal(id, opts){
     opts=opts||{};
-    var m = id ? state.meetings[id] : { title:"", date:todayISO(), time:"", with:"", attendees: cloud.email?[cloud.email]:[], agenda:"", outcome:"", status:"scheduled" };
+    var m = id ? state.meetings[id] : { title:"", date:todayISO(), time:"", with:opts.with||"", attendees: cloud.email?[cloud.email]:[], agenda:"", outcome:"", status:"scheduled" };
     var completing = !!opts.complete;
     var team=teamOptions();
     var att = team.length ? '<div class="fld full">Team attending<div class="rowbtns" style="justify-content:flex-start;gap:14px;flex-wrap:wrap;margin-top:6px">'
@@ -2476,7 +2516,7 @@
     var el=e.target.closest("[data-act]");
     if(!el) return;
     var act=el.dataset.act;
-    if(act==="nav"){ e.preventDefault(); state.view=el.dataset.view; render(); window.scrollTo(0,0); return; }
+    if(act==="nav"){ e.preventDefault(); state.view=el.dataset.view; state.meetParty=""; state.propParty=""; render(); window.scrollTo(0,0); return; }
     if(act==="month"){
       var dir=parseInt(el.dataset.dir,10);
       state.selMonth = dir===0 ? ym(todayISO()) : addMonths(state.selMonth, dir);
@@ -2522,7 +2562,7 @@
     editProspect:function(el){ openProspectModal(el.dataset.id); },
     convertProspect:function(el){
       var p=state.prospects[el.dataset.id]; if(!p) return;
-      confirmDialog({ title:"Convert to client?", body:"Add <b>"+esc(p.name)+"</b> to Clients? Their proposals and meetings stay linked.", okLabel:"Convert",
+      confirmDialog({ title:"Make existing client?", body:"Move <b>"+esc(p.name)+"</b> to Existing clients? Their meetings and proposals stay linked.", okLabel:"Make existing client",
         onOk:function(){ convertProspect(p.id); } });
     },
     delProspect:function(el){
@@ -2551,6 +2591,18 @@
         onOk:function(){ store.del("formations", x.id); toast("Company formation deleted"); } });
     },
     addMeeting:function(){ openMeetingModal(null); },
+    addMeetingFor:function(el){ openMeetingModal(null, { with:el.dataset.ref }); },
+    addProposalFor:function(el){ openProposalModal(null, el.dataset.ref); },
+    partyMeetings:function(el){ state.view="meetings"; state.meetParty=el.dataset.ref; state.meetFilter="all"; render(); window.scrollTo(0,0); },
+    partyProposals:function(el){ state.view="proposals"; state.propParty=el.dataset.ref; state.propFilter="all"; render(); window.scrollTo(0,0); },
+    clearParty:function(el){ state[el.dataset.k]=""; render(); },
+    openParty:function(el){
+      var ref=el.dataset.ref, name=partyName(ref).replace(/ \(prospect\)$/,"");
+      var isClient = ref.slice(0,2)==="c:" || (state.prospects[ref.slice(2)] && state.prospects[ref.slice(2)].status==="converted" && state.clients[state.prospects[ref.slice(2)].clientId]);
+      state.view = isClient ? "clients" : "prospects";
+      if(!isClient) state.prosFilter="all";
+      state.search[state.view]=name; render(); window.scrollTo(0,0);
+    },
     editMeeting:function(el){ openMeetingModal(el.dataset.id); },
     delMeeting:function(el){
       var m=state.meetings[el.dataset.id]; if(!m) return;
@@ -2769,9 +2821,10 @@
     function sel(name,val,opts,label){ return '<select name="'+name+'" aria-label="'+esc(label)+'">'+opts.map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===val?" selected":"")+'>'+esc(o[1])+'</option>'; }).join("")+'</select>'; }
     function mon(name,val,label){ return '<input type="month" name="'+name+'" value="'+esc(val||"")+'" aria-label="'+esc(label)+'">'; }
     function custom(t,label){
-      var o=c[t]||{};
+      var o=c[t]||{}, cyc=CUSTOM_CYCLES[t].slice();
+      if(o.period && !cyc.some(function(x){ return x[0]===o.period; })) cyc.push([o.period, CYCLE_LABEL[o.period]||o.period]);
       return '<div class="crow">'+chk(t+"On",o.on,label)
-        + '<div data-l="Cycle">'+sel(t+"Period",o.period||"annually",[["monthly","Monthly"],["quarterly","Quarterly"],["halfyearly","Half-yearly"],["annually","Annually"]],label+" cycle")+'</div>'
+        + '<div data-l="Cycle">'+sel(t+"Period",o.period||"quarterly",cyc,label+" cycle")+'</div>'
         + '<div data-l="First period end to track">'+mon(t+"FirstEnd",o.firstEnd,label+" first period end")+'</div>'
         + '<div data-l="Due" class="cdue cdays"><input type="number" name="'+t+'DueDays" min="0" max="365" value="'+esc(o.dueDays!=null&&o.dueDays!==""?o.dueDays:30)+'" aria-label="'+esc(label)+' due days"> days after</div></div>';
     }
@@ -2796,7 +2849,7 @@
       + '</div></div>';
   }
   function readCustomComp(fd, t){
-    return { on:!!fd.get(t+"On"), period:fd.get(t+"Period")||"annually", firstEnd:fd.get(t+"FirstEnd")||"",
+    return { on:!!fd.get(t+"On"), period:fd.get(t+"Period")||"quarterly", firstEnd:fd.get(t+"FirstEnd")||"",
       dueDays: Math.max(0, parseInt(fd.get(t+"DueDays"),10)||0) };
   }
 
