@@ -270,6 +270,9 @@
   .seg button.on{ color:var(--accent-ink); background:var(--accent); }
   .seg button.on.s-pending{ background:var(--s-pending); }
   .seg button.on.s-raised{ background:var(--s-raised); }
+  .seg button.on.s-sent{ background:var(--s-raised); }
+  .seg button.on.s-accepted{ background:var(--s-received); }
+  .seg button.on.s-rejected{ background:var(--s-overdue); }
   .seg button.on.s-received{ background:var(--s-received); }
   .tick{ width:11px; height:11px; }
 
@@ -426,8 +429,11 @@
     </div>
     <button class="navbtn" data-act="nav" data-view="dashboard"><span class="dot"></span>Dashboard</button>
     <button class="navbtn" data-act="nav" data-view="clients"><span class="dot"></span>Clients</button>
+    <button class="navbtn" data-act="nav" data-view="prospects"><span class="dot"></span>Proposed clients</button>
+    <button class="navbtn" data-act="nav" data-view="proposals"><span class="dot"></span>Proposals</button>
     <button class="navbtn" data-act="nav" data-view="assignments"><span class="dot"></span>Assignments</button>
     <button class="navbtn" data-act="nav" data-view="compliance"><span class="dot"></span>Compliance</button>
+    <button class="navbtn" data-act="nav" data-view="meetings"><span class="dot"></span>Meetings</button>
     <button class="navbtn" data-act="nav" data-view="tasks"><span class="dot"></span>Tasks</button>
     <button class="navbtn" data-act="nav" data-view="reports"><span class="dot"></span>Reports</button>
     <button class="navbtn" data-act="nav" data-view="settings"><span class="dot"></span>Settings</button>
@@ -562,9 +568,9 @@
 
   /* ============ State ============ */
   var state = {
-    clients:{}, assignments:{}, invoices:{}, compliance:{}, tasks:{}, settings:Object.assign({}, DEFAULT_SETTINGS),
+    clients:{}, assignments:{}, invoices:{}, compliance:{}, tasks:{}, prospects:{}, proposals:{}, meetings:{}, settings:Object.assign({}, DEFAULT_SETTINGS),
     compType:"all", compRange:"open", compClient:"",
-    taskFilter:"open", taskWho:"", taskClient:"",
+    taskFilter:"open", taskWho:"", taskClient:"", prosFilter:"open", propFilter:"all", meetFilter:"scheduled",
     view:"dashboard", selMonth: ym(todayISO()), repFy: curFy(), ready:false
   };
   var $app = document.getElementById("app");
@@ -575,7 +581,7 @@
      (collection(col).onSnapshot, doc("col/id").set / delete / onSnapshot), backed by one
      Postgres table `records (col, id, data)`. All rows are loaded after sign-in, then kept
      current through Realtime; a full reload runs whenever the live channel (re)connects. */
-  var CLOUD_COLS = ["clients","assignments","invoices","compliance","tasks","settings"];
+  var CLOUD_COLS = ["clients","assignments","invoices","compliance","tasks","prospects","proposals","meetings","settings"];
   var cloud = {
     enabled: !!(CLOUD.url && CLOUD.key) && !(window.claude && window.claude.use),
     sb:null, email:"", team:[], cache:{}, loaded:false, listeners:[], channel:null, overlay:null,
@@ -807,7 +813,7 @@
     },
     subscribe:function(){
       var self=this;
-      ["clients","assignments","invoices","compliance","tasks"].forEach(function(col){
+      ["clients","assignments","invoices","compliance","tasks","prospects","proposals","meetings"].forEach(function(col){
         self.db.collection(col).onSnapshot(function(snap){
           var map={};
           snap.docs.forEach(function(d){ if(d.exists) map[d.id]=d.data(); });
@@ -825,14 +831,14 @@
         if(raw){
           var o=JSON.parse(raw);
           state.clients=o.clients||{}; state.assignments=o.assignments||{};
-          state.invoices=o.invoices||{}; state.compliance=o.compliance||{}; state.tasks=o.tasks||{}; state.settings=Object.assign({}, DEFAULT_SETTINGS, o.settings||{});
+          state.invoices=o.invoices||{}; state.compliance=o.compliance||{}; state.tasks=o.tasks||{}; state.prospects=o.prospects||{}; state.proposals=o.proposals||{}; state.meetings=o.meetings||{}; state.settings=Object.assign({}, DEFAULT_SETTINGS, o.settings||{});
         }
       }catch(e){}
     },
     saveLocal:function(){
       try{
         localStorage.setItem(LS_KEY, JSON.stringify({
-          clients:state.clients, assignments:state.assignments, invoices:state.invoices, compliance:state.compliance, tasks:state.tasks, settings:state.settings
+          clients:state.clients, assignments:state.assignments, invoices:state.invoices, compliance:state.compliance, tasks:state.tasks, prospects:state.prospects, proposals:state.proposals, meetings:state.meetings, settings:state.settings
         }));
       }catch(e){}
     },
@@ -1236,6 +1242,9 @@
     else if(v==="assignments") $app.innerHTML = viewAssignments();
     else if(v==="compliance") $app.innerHTML = viewCompliance();
     else if(v==="tasks") $app.innerHTML = viewTasks();
+    else if(v==="prospects") $app.innerHTML = viewProspects();
+    else if(v==="proposals") $app.innerHTML = viewProposals();
+    else if(v==="meetings") $app.innerHTML = viewMeetings();
     else if(v==="reports") $app.innerHTML = viewReports();
     else if(v==="settings"){ $app.innerHTML = viewSettings(); wireSettings(); }
     var bn=datafileBanner();
@@ -1249,7 +1258,9 @@
      shown in the row). It hides non-matching rows rather than re-drawing, so typing never loses focus. */
   var SEARCH_TABS = { dashboard:"Search this month’s invoices — client, assignment, invoice no.…", clients:"Search clients — name, contact, email, phone, TRN…",
     assignments:"Search assignments — client or work…", compliance:"Search deadlines — client, VAT, CT, audit…",
-    tasks:"Search tasks — text, client, person…", reports:"Search clients in the reports…" };
+    tasks:"Search tasks — text, client, person…", reports:"Search clients in the reports…",
+    prospects:"Search proposed clients — name, contact, source…", proposals:"Search proposals — client, service…",
+    meetings:"Search meetings — client, topic, person…" };
   var SEARCH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
   state.search = {};
   function mountSearch(v){
@@ -1785,6 +1796,238 @@
       .then(function(){ asst.busy=false; asstDraw(); });
   }
 
+  /* ============ Proposed clients, Proposals, Meetings ============
+     Prospects ("proposed clients") are firms not yet on the books. Proposals and meetings can be
+     with a client ("c:<id>") or a prospect ("p:<id>"). Converting a prospect creates a client and
+     remembers it, so older proposals and meetings show the client's name from then on. */
+  function partyName(ref){
+    if(!ref) return "";
+    var k=ref.slice(0,2), id=ref.slice(2);
+    if(k==="c:") return state.clients[id] ? state.clients[id].name : "(client removed)";
+    var p=state.prospects[id];
+    if(!p) return "(prospect removed)";
+    if(p.status==="converted" && p.clientId && state.clients[p.clientId]) return state.clients[p.clientId].name;
+    return p.name+" (prospect)";
+  }
+  function partyOptions(includeConvertedProspects){
+    var out=[["","— None —"]];
+    clientOptionsSorted().forEach(function(o){ out.push(["c:"+o[0], o[1]]); });
+    Object.keys(state.prospects).map(function(k){ return state.prospects[k]; })
+      .filter(function(p){ return includeConvertedProspects || p.status!=="converted"; })
+      .sort(function(a,b){ return (a.name||"").toLowerCase()<(b.name||"").toLowerCase()?-1:1; })
+      .forEach(function(p){ out.push(["p:"+p.id, p.name+" (prospect)"]); });
+    return out;
+  }
+  function stamp(who, ms){ return 'by <b>'+esc(personName(who)||"—")+'</b> · '+esc(fmtStamp(ms)); }
+  function chipBar(key, cur, opts){
+    return '<div class="chips">'+opts.map(function(o){ return '<button class="'+(cur===o[0]?"on":"")+'" data-act="setFilter" data-k="'+key+'" data-v="'+o[0]+'">'+esc(o[1])+'</button>'; }).join("")+'</div>';
+  }
+  function recBy(r){ return 'Added '+stamp(r.createdBy, r.createdAt); }
+
+  /* ---- Proposed clients ---- */
+  var PROSPECT_ST={ open:"Open", converted:"Converted", lost:"Lost" };
+  function viewProspects(){
+    var F=state.prosFilter, all=Object.keys(state.prospects).map(function(k){ return state.prospects[k]; });
+    var head='<div class="phead"><div><h1>Proposed clients</h1><p>Prospects you’re talking to. Convert one into a client when they come on board.</p></div>'
+      + '<button class="btn primary" data-act="addProspect">Add proposed client</button></div>';
+    if(!all.length) return head+'<div class="card"><div class="empty"><h2>No proposed clients yet</h2><p>Add a firm you’re pitching to — then send them a proposal, log meetings, and convert them to a client when they sign.</p>'
+      + '<button class="btn primary" data-act="addProspect">Add proposed client</button></div></div>';
+    var list=all.filter(function(p){ return F==="all" || (p.status||"open")===F; })
+      .sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
+    var rows=list.length ? list.map(function(p){
+      var st=p.status||"open";
+      var props=Object.keys(state.proposals).filter(function(k){ return state.proposals[k].to==="p:"+p.id; }).length;
+      var meets=Object.keys(state.meetings).filter(function(k){ return state.meetings[k].with==="p:"+p.id; }).length;
+      return '<tr>'
+        + '<td class="cli">'+esc(p.name)+(p.contact?'<div class="sub2">'+esc(p.contact)+'</div>':'')
+        +   '<div class="tmeta">'+recBy(p)+(st==="converted"&&p.clientId?' · now client <a href="#" data-act="nav" data-view="clients">'+esc(partyName("c:"+p.clientId))+'</a>':'')+'</div></td>'
+        + '<td>'+(p.email?esc(p.email):'<span class="muted">—</span>')+(p.phone?'<div class="sub2">'+esc(p.phone)+'</div>':'')+'</td>'
+        + '<td>'+(p.source?esc(p.source):'<span class="muted">—</span>')+(p.notes?'<div class="sub2">'+esc(p.notes)+'</div>':'')+'</td>'
+        + '<td class="num">'+props+' / '+meets+'</td>'
+        + '<td><span class="pill '+({open:"raised",converted:"received",lost:"toraise"}[st])+'">'+esc(PROSPECT_ST[st])+'</span></td>'
+        + '<td class="num"><div class="rowbtns">'
+        + (st==="open"?'<button class="btn sm primary" data-act="convertProspect" data-id="'+esc(p.id)+'">Convert to client</button>':'')
+        + '<button class="btn sm" data-act="editProspect" data-id="'+esc(p.id)+'">Edit</button>'
+        + '<button class="btn sm danger" data-act="delProspect" data-id="'+esc(p.id)+'">Delete</button>'
+        + '</div></td></tr>';
+    }).join("") : '<tr><td colspan="6"><div class="empty" style="padding:30px"><p>None here.</p></div></td></tr>';
+    return head + '<div class="filters">'+chipBar("prosFilter",F,[["open","Open"],["converted","Converted"],["lost","Lost"],["all","All"]])+'</div>'
+      + '<div class="card"><div class="scroll"><table><thead><tr><th>Proposed client</th><th>Contact</th><th>Source / notes</th><th class="num">Proposals / meetings</th><th>Status</th><th class="num"></th></tr></thead><tbody>'
+      + rows+'</tbody></table></div></div>';
+  }
+  function openProspectModal(id){
+    var p = id ? state.prospects[id] : { name:"", contact:"", phone:"", email:"", source:"", notes:"", status:"open" };
+    openModal({ title:id?"Edit proposed client":"Add proposed client", wide:true,
+      body:'<div class="fgrid">'
+        + fld("name","Name", p.name, 'required placeholder="Company or person"', "", true)
+        + fld("contact","Contact person", p.contact) + fld("phone","Phone", p.phone)
+        + fld("email","Email", p.email, 'type="email"') + fld("source","Source / referred by", p.source, 'placeholder="e.g. Denzel, website, ANCFZ"')
+        + (id ? fldSel("status","Status", p.status||"open", [["open","Open"],["lost","Lost"]].concat(p.status==="converted"?[["converted","Converted"]]:[])) : '')
+        + fldTa("notes","Notes", p.notes)
+        + '</div>',
+      onSave:function(form){
+        var fd=new FormData(form), name=(fd.get("name")||"").trim();
+        if(!name){ toast("Give the proposed client a name"); return; }
+        var nid=id||("p-"+uid());
+        store.set("prospects", nid, Object.assign({}, p, { id:nid, name:name, contact:(fd.get("contact")||"").trim(), phone:(fd.get("phone")||"").trim(),
+          email:(fd.get("email")||"").trim(), source:(fd.get("source")||"").trim(), notes:(fd.get("notes")||"").trim(),
+          status: id ? (fd.get("status")||p.status||"open") : "open",
+          createdAt:p.createdAt||Date.now(), createdBy:p.createdBy||cloud.email||"", updatedAt:Date.now() }));
+        closeModal(); toast(id?"Proposed client updated":"Proposed client added");
+      } });
+  }
+  function convertProspect(pid, then){
+    var p=state.prospects[pid]; if(!p) return;
+    if(p.status==="converted" && p.clientId && state.clients[p.clientId]){ if(then) then(p.clientId); return; }
+    var cid="c-"+uid(), now=Date.now();
+    store.set("clients", cid, { id:cid, name:p.name, contact:p.contact||"", phone:p.phone||"", email:p.email||"", trn:"", address:"",
+      vat:{ on:false, period:"quarterly", firstEnd:"" }, ct:{ on:false }, audit:{ on:false }, fyEnd:"", createdAt:now, createdBy:cloud.email||"", fromProspect:pid });
+    store.set("prospects", pid, Object.assign({}, p, { status:"converted", clientId:cid, convertedAt:now, convertedBy:cloud.email||"" }));
+    toast(p.name+" is now a client");
+    if(then) then(cid);
+  }
+
+  /* ---- Proposals ---- */
+  var PROPOSAL_ST=[["sent","Sent"],["accepted","Accepted"],["rejected","Rejected"]];
+  function viewProposals(){
+    var F=state.propFilter, all=Object.keys(state.proposals).map(function(k){ return state.proposals[k]; });
+    var head='<div class="phead"><div><h1>Proposals</h1><p>Fee proposals to clients and proposed clients.</p></div>'
+      + '<button class="btn primary" data-act="addProposal">Add proposal</button></div>';
+    if(!all.length) return head+'<div class="card"><div class="empty"><h2>No proposals yet</h2><p>Record each fee proposal you send — who it’s for, the service and the fee — and mark it accepted or rejected.</p>'
+      + '<button class="btn primary" data-act="addProposal">Add proposal</button></div></div>';
+    var sums={ sent:0, accepted:0, rejected:0 };
+    all.forEach(function(x){ var a=num(x.amount)*(x.frequency&&x.frequency!=="onetime"?FREQ_PER_YEAR[x.frequency]:1); sums[x.status||"sent"]+=a; });
+    var list=all.filter(function(x){ return F==="all" || (x.status||"sent")===F; })
+      .sort(function(a,b){ return (b.dateSent||"")<(a.dateSent||"")?-1:(b.dateSent||"")>(a.dateSent||"")?1:(b.createdAt||0)-(a.createdAt||0); });
+    var rows=list.length ? list.map(function(x){
+      var st=x.status||"sent";
+      var seg='<div class="seg">'+PROPOSAL_ST.map(function(o){
+        return '<button class="'+(st===o[0]?"on s-"+o[0]:"")+'" data-act="proposalStatus" data-id="'+esc(x.id)+'" data-v="'+o[0]+'">'+esc(o[1])+'</button>'; }).join("")+'</div>';
+      var mk = st==="accepted" && !x.assignmentId ? '<button class="btn sm primary" data-act="proposalToAssignment" data-id="'+esc(x.id)+'">Add as assignment</button>' : '';
+      return '<tr>'
+        + '<td class="mono">'+(x.dateSent?esc(fmtDate(x.dateSent)):'<span class="muted">—</span>')+'</td>'
+        + '<td class="cli">'+esc(partyName(x.to)||"—")+'</td>'
+        + '<td><div class="ttext" style="font-weight:500">'+esc(x.title)+'</div>'
+        +   '<div class="tmeta">'+recBy(x)+(x.statusAt&&st!=="sent"?' · '+esc(st==="accepted"?"Accepted":"Rejected")+' '+stamp(x.statusBy,x.statusAt):'')
+        +   (x.assignmentId&&state.assignments[x.assignmentId]?' · <a href="#" data-act="nav" data-view="assignments">on Assignments</a>':'')+'</div>'
+        +   (x.notes?'<div class="sub2">'+esc(x.notes)+'</div>':'')+'</td>'
+        + '<td class="num">'+esc(money(x.amount))+'<div class="sub2">'+esc(FREQ[x.frequency]||"")+'</div></td>'
+        + '<td class="num"><div class="rowbtns">'+seg+mk
+        + '<button class="btn sm" data-act="editProposal" data-id="'+esc(x.id)+'">Edit</button>'
+        + '<button class="btn sm danger" data-act="delProposal" data-id="'+esc(x.id)+'">Delete</button></div></td></tr>';
+    }).join("") : '<tr><td colspan="5"><div class="empty" style="padding:30px"><p>None here.</p></div></td></tr>';
+    var tot='<div class="card"><div class="foot-tot"><span>Sent, awaiting reply <b>'+esc(money(sums.sent))+'</b> a year</span>'
+      + '<span>Accepted <b>'+esc(money(sums.accepted))+'</b> a year</span><span>Rejected <b>'+esc(money(sums.rejected))+'</b> a year</span></div></div>';
+    return head + '<div class="filters">'+chipBar("propFilter",F,[["all","All"],["sent","Sent"],["accepted","Accepted"],["rejected","Rejected"]])+'</div>'
+      + '<div class="card"><div class="scroll"><table><thead><tr><th>Sent</th><th>To</th><th>Proposal</th><th class="num">Fee</th><th class="num">Status</th></tr></thead><tbody>'
+      + rows+'</tbody></table></div></div>' + tot;
+  }
+  function openProposalModal(id, presetTo){
+    var x = id ? state.proposals[id] : { to:presetTo||"", title:"", amount:"", frequency:"monthly", dateSent:todayISO(), status:"sent", notes:"" };
+    openModal({ title:id?"Edit proposal":"Add proposal", wide:true,
+      body:'<div class="fgrid">'
+        + fldSel("to","To (client or proposed client)", x.to, partyOptions(!!id), true)
+        + fld("title","Service / proposal", x.title, 'required placeholder="e.g. Monthly bookkeeping & VAT filing"', "", true)
+        + fld("amount","Fee (AED, before VAT)", x.amount, 'type="number" min="0" step="0.01"')
+        + fldSel("frequency","Billing cycle", x.frequency||"monthly", [["monthly","Monthly"],["quarterly","Quarterly"],["annually","Annually"],["onetime","One-time"]])
+        + fld("dateSent","Date sent", x.dateSent, 'type="date"')
+        + fldSel("status","Status", x.status||"sent", PROPOSAL_ST)
+        + fldTa("notes","Notes", x.notes)
+        + '</div>',
+      onSave:function(form){
+        var fd=new FormData(form), title=(fd.get("title")||"").trim();
+        if(!fd.get("to")){ toast("Pick who the proposal is for"); return; }
+        if(!title){ toast("Describe the proposal"); return; }
+        var nid=id||("q-"+uid()), st=fd.get("status")||"sent", now=Date.now();
+        var changed = st!==(x.status||"sent");
+        store.set("proposals", nid, Object.assign({}, x, { id:nid, to:fd.get("to"), title:title, amount:num(fd.get("amount")), frequency:fd.get("frequency"),
+          dateSent:fd.get("dateSent")||"", status:st, notes:(fd.get("notes")||"").trim(),
+          statusAt: changed ? now : (x.statusAt||null), statusBy: changed ? (cloud.email||"") : (x.statusBy||""),
+          createdAt:x.createdAt||now, createdBy:x.createdBy||cloud.email||"", updatedAt:now }));
+        closeModal(); toast(id?"Proposal updated":"Proposal added");
+      } });
+  }
+  function proposalToAssignment(pid){
+    var x=state.proposals[pid]; if(!x) return;
+    function go(cid){
+      openAssignModal(null, { clientId:cid, description:x.title, amount:x.amount, frequency:x.frequency||"monthly", notes:"From proposal sent "+(x.dateSent?fmtDate(x.dateSent):""), _fromProposal:pid });
+    }
+    if(x.to.indexOf("c:")===0) go(x.to.slice(2));
+    else convertProspect(x.to.slice(2), go);
+  }
+
+  /* ---- Meetings ---- */
+  function viewMeetings(){
+    var F=state.meetFilter, today=todayISO(), all=Object.keys(state.meetings).map(function(k){ return state.meetings[k]; });
+    var head='<div class="phead"><div><h1>Meetings</h1><p>Meetings with clients and proposed clients — mark each one completed with its outcome.</p></div>'
+      + '<button class="btn primary" data-act="addMeeting">Add meeting</button></div>';
+    if(!all.length) return head+'<div class="card"><div class="empty"><h2>No meetings yet</h2><p>Add a meeting with its date, who it’s with and who’s attending. Switch it to <b>Completed</b> afterwards and note the outcome.</p>'
+      + '<button class="btn primary" data-act="addMeeting">Add meeting</button></div></div>';
+    var list=all.filter(function(m){ return F==="all" || (m.status||"scheduled")===F; }).sort(function(a,b){
+      var ka=(a.date||"")+" "+(a.time||""), kb=(b.date||"")+" "+(b.time||"");
+      return F==="completed" ? (ka<kb?1:-1) : (ka<kb?-1:1);
+    });
+    var rows=list.length ? list.map(function(m){
+      var st=m.status||"scheduled", past= st==="scheduled" && m.date && m.date<today;
+      var seg='<div class="seg">'
+        + '<button class="'+(st==="scheduled"?"on s-raised":"")+'" data-act="meetingStatus" data-id="'+esc(m.id)+'" data-v="scheduled">Scheduled</button>'
+        + '<button class="'+(st==="completed"?"on":"")+'" data-act="meetingStatus" data-id="'+esc(m.id)+'" data-v="completed">Completed</button></div>';
+      var who=(m.attendees||[]).map(personName).join(", ");
+      return '<tr>'
+        + '<td class="due'+(past?" over":"")+'"><b>'+(m.date?esc(fmtDate(m.date)):'—')+'</b>'+(m.time?'<div class="sub2">'+esc(fmtTime(m.time))+'</div>':'')+(past?'<div class="sub2" style="color:var(--s-overdue)">passed — mark completed?</div>':'')+'</td>'
+        + '<td><div class="ttext">'+esc(m.title)+'</div>'
+        +   (m.with?'<div class="sub2">With <b>'+esc(partyName(m.with))+'</b></div>':'')
+        +   (m.agenda?'<div class="sub2">Agenda: '+esc(m.agenda)+'</div>':'')
+        +   (st==="completed"&&m.outcome?'<div class="sub2" style="color:var(--ink-mute)">Outcome: '+esc(m.outcome)+'</div>':'')
+        +   '<div class="tmeta">'+recBy(m)+(st==="completed"&&m.completedAt?' · Completed '+stamp(m.completedBy,m.completedAt):'')+'</div></td>'
+        + '<td>'+(who?esc(who):'<span class="muted">—</span>')+'</td>'
+        + '<td class="num"><div class="rowbtns">'+seg
+        + '<button class="btn sm" data-act="editMeeting" data-id="'+esc(m.id)+'">Edit</button>'
+        + '<button class="btn sm danger" data-act="delMeeting" data-id="'+esc(m.id)+'">Delete</button></div></td></tr>';
+    }).join("") : '<tr><td colspan="4"><div class="empty" style="padding:30px"><p>None here.</p></div></td></tr>';
+    return head + '<div class="filters">'+chipBar("meetFilter",F,[["scheduled","Scheduled"],["completed","Completed"],["all","All"]])+'</div>'
+      + '<div class="card"><div class="scroll"><table><thead><tr><th>When</th><th>Meeting</th><th>Team attending</th><th class="num">Status</th></tr></thead><tbody>'
+      + rows+'</tbody></table></div></div>';
+  }
+  function fmtTime(t){ var p=String(t).split(":"), h=+p[0], m=p[1]||"00"; return ((h%12)||12)+":"+m+" "+(h<12?"am":"pm"); }
+  function openMeetingModal(id, opts){
+    opts=opts||{};
+    var m = id ? state.meetings[id] : { title:"", date:todayISO(), time:"", with:"", attendees: cloud.email?[cloud.email]:[], agenda:"", outcome:"", status:"scheduled" };
+    var completing = !!opts.complete;
+    var team=teamOptions();
+    var att = team.length ? '<div class="fld full">Team attending<div class="rowbtns" style="justify-content:flex-start;gap:14px;flex-wrap:wrap;margin-top:6px">'
+      + team.map(function(t){ return '<label class="checkline"><input type="checkbox" name="att" value="'+esc(t[0])+'"'+((m.attendees||[]).indexOf(t[0])>=0?" checked":"")+'> '+esc(t[1])+'</label>'; }).join("")
+      + '</div></div>' : '';
+    openModal({ title: completing ? "Meeting completed" : (id?"Edit meeting":"Add meeting"), wide:true, okLabel: completing ? "Mark completed" : "Save",
+      body: completing
+        ? '<p class="note"><b>'+esc(m.title)+'</b>'+(m.with?' with '+esc(partyName(m.with)):'')+' · '+esc(fmtDate(m.date))+'</p>'
+          + '<div class="fgrid">'+fldTa("outcome","Outcome / notes (optional)", m.outcome, "what was discussed or agreed")+'</div>'
+        : '<div class="fgrid">'
+          + fld("title","Meeting", m.title, 'required placeholder="e.g. Engagement discussion"', "", true)
+          + fld("date","Date", m.date, 'type="date" required') + fld("time","Time", m.time, 'type="time"')
+          + fldSel("with","With (client or proposed client)", m.with||"", partyOptions(!!id), true)
+          + att
+          + fldTa("agenda","Agenda", m.agenda)
+          + (id && (m.status==="completed") ? fldTa("outcome","Outcome", m.outcome) : '')
+          + '</div>',
+      onSave:function(form){
+        var fd=new FormData(form), now=Date.now();
+        if(completing){
+          store.set("meetings", id, Object.assign({}, m, { status:"completed", outcome:(fd.get("outcome")||"").trim(), completedAt:now, completedBy:cloud.email||"", updatedAt:now }));
+          closeModal(); toast("Meeting marked completed"); return;
+        }
+        var title=(fd.get("title")||"").trim();
+        if(!title){ toast("Name the meeting"); return; }
+        if(!fd.get("date")){ toast("Set the date"); return; }
+        var nid=id||("m-"+uid());
+        store.set("meetings", nid, Object.assign({}, m, { id:nid, title:title, date:fd.get("date"), time:fd.get("time")||"", with:fd.get("with")||"",
+          attendees: fd.getAll("att"), agenda:(fd.get("agenda")||"").trim(),
+          outcome: fd.get("outcome")!=null ? (fd.get("outcome")||"").trim() : (m.outcome||""),
+          status:m.status||"scheduled", createdAt:m.createdAt||now, createdBy:m.createdBy||cloud.email||"", updatedAt:now }));
+        closeModal(); toast(id?"Meeting updated":"Meeting added");
+      } });
+  }
+
   /* ---- Assignments ---- */
   function viewAssignments(){
     var ids=Object.keys(state.assignments);
@@ -2084,10 +2327,10 @@
   }
 
   function doImport(data){
-    var cols=["clients","assignments","invoices","compliance","tasks"], writes=[];
+    var cols=["clients","assignments","invoices","compliance","tasks","prospects","proposals","meetings"], writes=[];
     cols.forEach(function(col){
       if(col==="compliance" && !data.compliance) return; /* older backups: keep current tracker data */
-      if(col==="tasks" && !data.tasks) return;           /* backups made before the Tasks tab */
+      if(["tasks","prospects","proposals","meetings"].indexOf(col)>=0 && !data[col]) return; /* backups made before these tabs */
       var incoming=data[col]||{};
       Object.keys(state[col]).forEach(function(id){ if(!incoming[id]) writes.push(["del",col,id,null]); });
       Object.keys(incoming).forEach(function(id){ writes.push(["set",col,id,incoming[id]]); });
@@ -2147,6 +2390,45 @@
     dfReconnect:function(){ datafile.reconnect(); },
     cloudSignOut:function(){ cloud.signOut(); },
     assistant:function(){ openAssistant(); },
+    setFilter:function(el){ state[el.dataset.k]=el.dataset.v; render(); },
+    addProspect:function(){ openProspectModal(null); },
+    editProspect:function(el){ openProspectModal(el.dataset.id); },
+    convertProspect:function(el){
+      var p=state.prospects[el.dataset.id]; if(!p) return;
+      confirmDialog({ title:"Convert to client?", body:"Add <b>"+esc(p.name)+"</b> to Clients? Their proposals and meetings stay linked.", okLabel:"Convert",
+        onOk:function(){ convertProspect(p.id); } });
+    },
+    delProspect:function(el){
+      var p=state.prospects[el.dataset.id]; if(!p) return;
+      confirmDialog({ title:"Delete proposed client?", body:"Delete <b>"+esc(p.name)+"</b>?"+(p.status==="converted"?" The client they became stays on your books.":""), danger:true, okLabel:"Delete",
+        onOk:function(){ store.del("prospects", p.id); toast("Proposed client deleted"); } });
+    },
+    addProposal:function(){ openProposalModal(null); },
+    editProposal:function(el){ openProposalModal(el.dataset.id); },
+    delProposal:function(el){
+      var x=state.proposals[el.dataset.id]; if(!x) return;
+      confirmDialog({ title:"Delete proposal?", body:"Delete <b>"+esc(x.title)+"</b> for "+esc(partyName(x.to))+"?", danger:true, okLabel:"Delete",
+        onOk:function(){ store.del("proposals", x.id); toast("Proposal deleted"); } });
+    },
+    proposalStatus:function(el){
+      var x=state.proposals[el.dataset.id], v=el.dataset.v; if(!x || (x.status||"sent")===v) return;
+      store.set("proposals", x.id, Object.assign({}, x, { status:v, statusAt:Date.now(), statusBy:cloud.email||"", updatedAt:Date.now() }));
+      toast("Proposal marked "+v);
+    },
+    proposalToAssignment:function(el){ proposalToAssignment(el.dataset.id); },
+    addMeeting:function(){ openMeetingModal(null); },
+    editMeeting:function(el){ openMeetingModal(el.dataset.id); },
+    delMeeting:function(el){
+      var m=state.meetings[el.dataset.id]; if(!m) return;
+      confirmDialog({ title:"Delete meeting?", body:"Delete <b>"+esc(m.title)+"</b> on "+esc(fmtDate(m.date))+"?", danger:true, okLabel:"Delete",
+        onOk:function(){ store.del("meetings", m.id); toast("Meeting deleted"); } });
+    },
+    meetingStatus:function(el){
+      var m=state.meetings[el.dataset.id], v=el.dataset.v; if(!m || (m.status||"scheduled")===v) return;
+      if(v==="completed"){ openMeetingModal(m.id, { complete:true }); return; }
+      store.set("meetings", m.id, Object.assign({}, m, { status:"scheduled", completedAt:null, completedBy:"", updatedAt:Date.now() }));
+      toast("Meeting back to scheduled");
+    },
     addTask:function(){ openTaskModal(null); },
     editTask:function(el){ openTaskModal(el.dataset.id); },
     taskFilter:function(el){ state.taskFilter=el.dataset.v; render(); },
@@ -2362,11 +2644,11 @@
       + '</div></div>';
   }
 
-  function openAssignModal(id){
-    var a = id ? state.assignments[id] : {
+  function openAssignModal(id, preset){
+    var a = id ? state.assignments[id] : Object.assign({
       clientId:Object.keys(state.clients)[0]||"", description:"", amount:"", frequency:"monthly",
       startMonth: ym(todayISO()), endMonth:"", invoiceDay:1, taxRate:defVat(), active:true, notes:""
-    };
+    }, preset||{});
     var clientOpts=Object.keys(state.clients)
       .sort(function(x,y){ return (state.clients[x].name||"").toLowerCase()<(state.clients[y].name||"").toLowerCase()?-1:1; })
       .map(function(k){ return [k, state.clients[k].name]; });
@@ -2401,6 +2683,9 @@
           notes: (fd.get("notes")||"").trim(), active: !!fd.get("active"),
           createdAt: (a.createdAt || Date.now())
         });
+        if(!id && a._fromProposal && state.proposals[a._fromProposal]){
+          store.set("proposals", a._fromProposal, Object.assign({}, state.proposals[a._fromProposal], { assignmentId:newId }));
+        }
         closeModal(); toast(id?"Assignment updated":"Assignment added");
       }
     });
@@ -2936,12 +3221,12 @@
      checked; if someone else saved since we last read it, their version is loaded and only
      OUR changed records are laid on top. The file is re-checked every 15 s and on focus, so a
      partner's saves (arriving through OneDrive) appear without a reload. */
-  var DATA_COLS = ["clients","assignments","invoices","compliance","tasks"];
+  var DATA_COLS = ["clients","assignments","invoices","compliance","tasks","prospects","proposals","meetings"];
   var DESKTOP = (function(){ try{ return window.desktop && typeof window.desktop.read==="function" ? window.desktop : null; }catch(e){ return null; } })();
   function dataPayload(){
     return { _app:"Billing Book", _format:1, _savedAt:new Date().toISOString(),
       clients:state.clients, assignments:state.assignments, invoices:state.invoices,
-      compliance:state.compliance, tasks:state.tasks, settings:state.settings };
+      compliance:state.compliance, tasks:state.tasks, prospects:state.prospects, proposals:state.proposals, meetings:state.meetings, settings:state.settings };
   }
   function looksLikeData(o){ return o && typeof o==="object" && (o._app==="Billing Book" || o.clients || o.invoices || o.settings); }
   function applyData(o){
