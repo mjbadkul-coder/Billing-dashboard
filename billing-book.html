@@ -2045,34 +2045,37 @@
   /* ---- Meetings ---- */
   function viewMeetings(){
     var F=state.meetFilter, today=todayISO(), all=Object.keys(state.meetings).map(function(k){ return state.meetings[k]; });
-    var head='<div class="phead"><div><h1>Meetings</h1><p>Meetings with clients and proposed clients — mark each one completed with its outcome.</p></div>'
+    var head='<div class="phead"><div><h1>Meetings</h1><p>Meetings with clients and proposed clients — mark each one completed (with its outcome) or cancelled.</p></div>'
       + '<button class="btn primary" data-act="addMeeting">Add meeting</button></div>';
     if(!all.length) return head+'<div class="card"><div class="empty"><h2>No meetings yet</h2><p>Add a meeting with its date, who it’s with and who’s attending. Switch it to <b>Completed</b> afterwards and note the outcome.</p>'
       + '<button class="btn primary" data-act="addMeeting">Add meeting</button></div></div>';
     var list=all.filter(function(m){ return (F==="all" || (m.status||"scheduled")===F) && (!state.meetParty || samePartyRef(m.with, state.meetParty)); }).sort(function(a,b){
       var ka=(a.date||"")+" "+(a.time||""), kb=(b.date||"")+" "+(b.time||"");
-      return F==="completed" ? (ka<kb?1:-1) : (ka<kb?-1:1);
+      return (F==="completed"||F==="cancelled") ? (ka<kb?1:-1) : (ka<kb?-1:1);
     });
     var rows=list.length ? list.map(function(m){
       var st=m.status||"scheduled", past= st==="scheduled" && m.date && m.date<today;
       var seg='<div class="seg">'
         + '<button class="'+(st==="scheduled"?"on s-raised":"")+'" data-act="meetingStatus" data-id="'+esc(m.id)+'" data-v="scheduled">Scheduled</button>'
-        + '<button class="'+(st==="completed"?"on":"")+'" data-act="meetingStatus" data-id="'+esc(m.id)+'" data-v="completed">Completed</button></div>';
+        + '<button class="'+(st==="completed"?"on":"")+'" data-act="meetingStatus" data-id="'+esc(m.id)+'" data-v="completed">Completed</button>'
+        + '<button class="'+(st==="cancelled"?"on s-rejected":"")+'" data-act="meetingStatus" data-id="'+esc(m.id)+'" data-v="cancelled">Cancelled</button></div>';
       var who=(m.attendees||[]).map(personName).join(", ");
-      return '<tr>'
+      return '<tr'+(st==="cancelled"?' class="tdone"':'')+'>'
         + '<td class="due'+(past?" over":"")+'"><b>'+(m.date?esc(fmtDate(m.date)):'—')+'</b>'+(m.time?'<div class="sub2">'+esc(fmtTime(m.time))+'</div>':'')+(past?'<div class="sub2" style="color:var(--s-overdue)">passed — mark completed?</div>':'')+'</td>'
         + '<td><div class="ttext">'+esc(m.title)+'</div>'
         +   (m.with?'<div class="sub2">With <b>'+partyLink(m.with)+'</b></div>':'')
         +   (m.agenda?'<div class="sub2">Agenda: '+esc(m.agenda)+'</div>':'')
         +   (st==="completed"&&m.outcome?'<div class="sub2" style="color:var(--ink-mute)">Outcome: '+esc(m.outcome)+'</div>':'')
-        +   '<div class="tmeta">'+recBy(m)+(st==="completed"&&m.completedAt?' · Completed '+stamp(m.completedBy,m.completedAt):'')+'</div></td>'
+        +   (st==="cancelled"&&m.cancelReason?'<div class="sub2" style="color:var(--s-overdue)">Cancelled: '+esc(m.cancelReason)+'</div>':'')
+        +   '<div class="tmeta">'+recBy(m)+(st==="completed"&&m.completedAt?' · Completed '+stamp(m.completedBy,m.completedAt):'')
+        +   (st==="cancelled"&&m.cancelledAt?' · Cancelled '+stamp(m.cancelledBy,m.cancelledAt):'')+'</div></td>'
         + '<td>'+(who?esc(who):'<span class="muted">—</span>')+'</td>'
         + '<td class="num"><div class="rowbtns">'+seg
         + (m.with ? '<button class="btn sm" data-act="addProposalFor" data-ref="'+esc(m.with)+'">+ Proposal</button>' : '')
         + '<button class="btn sm" data-act="editMeeting" data-id="'+esc(m.id)+'">Edit</button>'
         + '<button class="btn sm danger" data-act="delMeeting" data-id="'+esc(m.id)+'">Delete</button></div></td></tr>';
     }).join("") : '<tr><td colspan="4"><div class="empty" style="padding:30px"><p>None here.</p></div></td></tr>';
-    return head + partyBanner("meetParty","Meetings") + '<div class="filters">'+chipBar("meetFilter",F,[["scheduled","Scheduled"],["completed","Completed"],["all","All"]])+'</div>'
+    return head + partyBanner("meetParty","Meetings") + '<div class="filters">'+chipBar("meetFilter",F,[["scheduled","Scheduled"],["completed","Completed"],["cancelled","Cancelled"],["all","All"]])+'</div>'
       + '<div class="card"><div class="scroll"><table><thead><tr><th>When</th><th>Meeting</th><th>Team attending</th><th class="num">Status</th></tr></thead><tbody>'
       + rows+'</tbody></table></div></div>';
   }
@@ -2080,13 +2083,17 @@
   function openMeetingModal(id, opts){
     opts=opts||{};
     var m = id ? state.meetings[id] : { title:"", date:todayISO(), time:"", with:opts.with||"", attendees: cloud.email?[cloud.email]:[], agenda:"", outcome:"", status:"scheduled" };
-    var completing = !!opts.complete;
+    var completing = !!opts.complete, cancelling = !!opts.cancel;
     var team=teamOptions();
     var att = team.length ? '<div class="fld full">Team attending<div class="rowbtns" style="justify-content:flex-start;gap:14px;flex-wrap:wrap;margin-top:6px">'
       + team.map(function(t){ return '<label class="checkline"><input type="checkbox" name="att" value="'+esc(t[0])+'"'+((m.attendees||[]).indexOf(t[0])>=0?" checked":"")+'> '+esc(t[1])+'</label>'; }).join("")
       + '</div></div>' : '';
-    openModal({ title: completing ? "Meeting completed" : (id?"Edit meeting":"Add meeting"), wide:true, okLabel: completing ? "Mark completed" : "Save",
-      body: completing
+    openModal({ title: cancelling ? "Cancel meeting" : completing ? "Meeting completed" : (id?"Edit meeting":"Add meeting"), wide:true,
+      okLabel: cancelling ? "Mark cancelled" : completing ? "Mark completed" : "Save", danger: cancelling,
+      body: cancelling
+        ? '<p class="note"><b>'+esc(m.title)+'</b>'+(m.with?' with '+esc(partyName(m.with)):'')+' · '+esc(fmtDate(m.date))+'</p>'
+          + '<div class="fgrid">'+fldTa("cancelReason","Reason (optional)", m.cancelReason, "e.g. client postponed, to be rescheduled")+'</div>'
+        : completing
         ? '<p class="note"><b>'+esc(m.title)+'</b>'+(m.with?' with '+esc(partyName(m.with)):'')+' · '+esc(fmtDate(m.date))+'</p>'
           + '<div class="fgrid">'+fldTa("outcome","Outcome / notes (optional)", m.outcome, "what was discussed or agreed")+'</div>'
         : '<div class="fgrid">'
@@ -2099,6 +2106,10 @@
           + '</div>',
       onSave:function(form){
         var fd=new FormData(form), now=Date.now();
+        if(cancelling){
+          store.set("meetings", id, Object.assign({}, m, { status:"cancelled", cancelReason:(fd.get("cancelReason")||"").trim(), cancelledAt:now, cancelledBy:cloud.email||"", updatedAt:now }));
+          closeModal(); toast("Meeting marked cancelled"); return;
+        }
         if(completing){
           store.set("meetings", id, Object.assign({}, m, { status:"completed", outcome:(fd.get("outcome")||"").trim(), completedAt:now, completedBy:cloud.email||"", updatedAt:now }));
           closeModal(); toast("Meeting marked completed"); return;
@@ -2525,7 +2536,8 @@
     meetingStatus:function(el){
       var m=state.meetings[el.dataset.id], v=el.dataset.v; if(!m || (m.status||"scheduled")===v) return;
       if(v==="completed"){ openMeetingModal(m.id, { complete:true }); return; }
-      store.set("meetings", m.id, Object.assign({}, m, { status:"scheduled", completedAt:null, completedBy:"", updatedAt:Date.now() }));
+      if(v==="cancelled"){ openMeetingModal(m.id, { cancel:true }); return; }
+      store.set("meetings", m.id, Object.assign({}, m, { status:"scheduled", completedAt:null, completedBy:"", cancelledAt:null, cancelledBy:"", updatedAt:Date.now() }));
       toast("Meeting back to scheduled");
     },
     addTask:function(){ openTaskModal(null); },
