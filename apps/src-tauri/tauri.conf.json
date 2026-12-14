@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "APRA Billing Book",
+  "productName": "APRA Dubai CRM",
   "version": "1.0.0",
   "identifier": "com.aprafirm.billingbook",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "APRA Billing Book",
+        "title": "APRA Dubai CRM",
         "width": 1280,
         "height": 840,
         "minWidth": 380,
@@ -29,12 +29,17 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi", "dmg", "app"],
+    "targets": [
+      "nsis",
+      "msi",
+      "dmg",
+      "app"
+    ],
     "publisher": "APRA and Associates LLP",
-    "copyright": "© APRA and Associates LLP",
+    "copyright": "\u00a9 APRA and Associates LLP",
     "category": "Business",
-    "shortDescription": "Billing, invoicing and compliance tracker",
-    "longDescription": "APRA Billing Book — clients, recurring assignments, UAE VAT tax invoices, receivables and VAT / corporate tax / audit deadlines, shared live with the team.",
+    "shortDescription": "CRM, billing and compliance for APRA Dubai",
+    "longDescription": "APRA Dubai CRM \u2014 proposed clients, meetings, proposals, existing clients, assignments, UAE compliance deadlines, tasks and tax invoices, shared live with the team.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -43,8 +48,12 @@
       "icons/icon.ico"
     ],
     "windows": {
-      "nsis": { "installMode": "currentUser" },
-      "webviewInstallMode": { "type": "downloadBootstrapper" }
+      "nsis": {
+        "installMode": "currentUser"
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
     },
     "macOS": {
       "minimumSystemVersion": "11.0"

@@ -1,8 +1,8 @@
 {
   "appId": "com.aprafirm.billingbook",
-  "appName": "APRA Billing Book",
+  "appName": "APRA Dubai CRM",
   "webDir": "www",
-  "backgroundColor": "#f7f6f2",
+  "backgroundColor": "#f4f5fb",
   "android": {
     "allowMixedContent": false,
     "captureInput": true
@@ -10,7 +10,7 @@
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 600,
-      "backgroundColor": "#206f5c",
+      "backgroundColor": "#1a1c6e",
       "showSpinner": false
     },
     "SystemBars": {

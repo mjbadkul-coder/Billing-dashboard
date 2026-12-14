@@ -1,105 +1,123 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Billing Book</title>
+<title>APRA Dubai CRM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root{
-    --paper:#f7f6f2; --surface:#fffdf8; --surface-2:#f1efe6;
-    --ink:#23211c; --ink-mute:#6b6659; --ink-faint:#948d7d;
-    --line:#e4dfd0; --line-strong:#d3ccb8;
-    --accent:#1f6f5c; --accent-ink:#ffffff; --accent-soft:#e3efe9;
-    --s-pending:#8f6316;  --s-pending-bg:#f4ead4;
-    --s-raised:#2c6a95;   --s-raised-bg:#e2edf3;
-    --s-received:#1f6f5c; --s-received-bg:#dfeee7;
-    --s-overdue:#a03a2d;  --s-overdue-bg:#f2e1dc;
-    --shadow:0 1px 2px rgba(40,36,25,.06), 0 10px 26px -14px rgba(40,36,25,.16);
+    /* APRA & Associates palette (aprafirm.com): indigo #2E3192, navy #1A1C6E, gold #C09A5B, white */
+    --paper:#f4f5fb; --surface:#ffffff; --surface-2:#eef0f9;
+    --ink:#111118; --ink-mute:#505267; --ink-faint:#86889f;
+    --line:#e3e5f1; --line-strong:#cdd0e5;
+    --accent:#2e3192; --accent-ink:#ffffff; --accent-soft:#e8e9f8;
+    --brand-navy:#1a1c6e; --brand-navy-2:#151654; --brand-gold:#c09a5b;
+    --s-pending:#9a6512;  --s-pending-bg:#f8eedb;
+    --s-raised:#1f5fbf;   --s-raised-bg:#e4eefc;
+    --s-received:#1b7a52; --s-received-bg:#e1f2ea;
+    --s-overdue:#b3261e;  --s-overdue-bg:#fbe7e5;
+    --shadow:0 1px 2px rgba(26,28,110,.06), 0 12px 28px -16px rgba(26,28,110,.22);
     --radius:10px;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
-      --paper:#1a1917; --surface:#232120; --surface-2:#2b2926;
-      --ink:#ece7db; --ink-mute:#a49c8b; --ink-faint:#7c7565;
-      --line:#38352f; --line-strong:#4a453c;
-      --accent:#54c0a4; --accent-ink:#10221d; --accent-soft:#1e332d;
-      --s-pending:#d7a251;  --s-pending-bg:#332a1b;
-      --s-raised:#71afd7;   --s-raised-bg:#1d2c34;
-      --s-received:#5fc2a3; --s-received-bg:#1c3128;
-      --s-overdue:#e28372;  --s-overdue-bg:#33231f;
-      --shadow:0 1px 2px rgba(0,0,0,.32), 0 12px 32px -16px rgba(0,0,0,.55);
+      --paper:#0e0f26; --surface:#16183a; --surface-2:#1d2048;
+      --ink:#eceef9; --ink-mute:#a9acc8; --ink-faint:#7b7ea0;
+      --line:#2a2d5c; --line-strong:#3a3e73;
+      --accent:#8f93ff; --accent-ink:#0e0f26; --accent-soft:#252966;
+      --brand-navy:#0b0c24; --brand-navy-2:#08091c; --brand-gold:#d6b37a;
+      --s-pending:#e0ac55;  --s-pending-bg:#352a17;
+      --s-raised:#7fb0ff;   --s-raised-bg:#1a2a4a;
+      --s-received:#5fcf9d; --s-received-bg:#16352a;
+      --s-overdue:#ff8a80;  --s-overdue-bg:#3d1d1d;
+      --shadow:0 1px 2px rgba(0,0,0,.4), 0 12px 32px -16px rgba(0,0,0,.6);
     }
   }
   :root[data-theme="dark"]{
-    --paper:#1a1917; --surface:#232120; --surface-2:#2b2926;
-    --ink:#ece7db; --ink-mute:#a49c8b; --ink-faint:#7c7565;
-    --line:#38352f; --line-strong:#4a453c;
-    --accent:#54c0a4; --accent-ink:#10221d; --accent-soft:#1e332d;
-    --s-pending:#d7a251;  --s-pending-bg:#332a1b;
-    --s-raised:#71afd7;   --s-raised-bg:#1d2c34;
-    --s-received:#5fc2a3; --s-received-bg:#1c3128;
-    --s-overdue:#e28372;  --s-overdue-bg:#33231f;
-    --shadow:0 1px 2px rgba(0,0,0,.32), 0 12px 32px -16px rgba(0,0,0,.55);
+    --paper:#0e0f26; --surface:#16183a; --surface-2:#1d2048;
+    --ink:#eceef9; --ink-mute:#a9acc8; --ink-faint:#7b7ea0;
+    --line:#2a2d5c; --line-strong:#3a3e73;
+    --accent:#8f93ff; --accent-ink:#0e0f26; --accent-soft:#252966;
+    --brand-navy:#0b0c24; --brand-navy-2:#08091c; --brand-gold:#d6b37a;
+    --s-pending:#e0ac55;  --s-pending-bg:#352a17;
+    --s-raised:#7fb0ff;   --s-raised-bg:#1a2a4a;
+    --s-received:#5fcf9d; --s-received-bg:#16352a;
+    --s-overdue:#ff8a80;  --s-overdue-bg:#3d1d1d;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 12px 32px -16px rgba(0,0,0,.6);
   }
 
   *{ box-sizing:border-box; }
   html,body{ margin:0; }
   body{
     background:var(--paper); color:var(--ink);
-    font-family:"Archivo", ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-family:"Inter", "Segoe UI", Helvetica, Arial, system-ui, sans-serif;
     font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased;
   }
-  h1,h2,h3{ font-family:"Spectral", Georgia, "Times New Roman", serif; font-weight:600; margin:0; text-wrap:balance; letter-spacing:.1px; }
+  h1,h2,h3{ font-family:"IBM Plex Sans", "Inter", "Segoe UI", Helvetica, Arial, sans-serif; font-weight:600; margin:0; text-wrap:balance; letter-spacing:-.01em; color:var(--ink); }
   .mono{ font-family:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric:tabular-nums; }
   button{ font-family:inherit; }
   a{ color:var(--accent); }
 
   .shell{ display:grid; grid-template-columns:214px 1fr; min-height:100vh; }
   .rail{
-    border-right:1px solid var(--line); padding:22px 14px;
-    position:sticky; top:0; height:100vh;
-    display:flex; flex-direction:column; gap:4px; background:var(--surface);
+    padding:22px 14px; position:sticky; top:0; height:100vh;
+    display:flex; flex-direction:column; gap:3px;
+    background:linear-gradient(180deg, var(--brand-navy) 0%, var(--brand-navy-2) 100%); color:#fff;
   }
-  .brand{ display:flex; align-items:center; gap:9px; padding:4px 8px 16px; }
-  .brand svg{ width:22px; height:22px; flex:none; color:var(--accent); }
-  .brand b{ font-family:"Spectral", Georgia, serif; font-weight:600; font-size:18px; letter-spacing:.2px; }
+  .brand{ display:flex; align-items:center; gap:11px; padding:2px 8px 22px; }
+  .bmark{ width:36px; height:36px; border-radius:9px; background:#fff; color:var(--accent); display:grid; place-items:center;
+    font:700 19px/1 "IBM Plex Sans", "Inter", sans-serif; flex:none; box-shadow:inset 0 -3px 0 var(--brand-gold); }
+  .bname b{ display:block; font:700 17px/1.1 "IBM Plex Sans", "Inter", sans-serif; letter-spacing:.14em; color:#fff; }
+  .loginwrap{ width:100%; max-width:400px; display:flex; flex-direction:column; align-items:stretch; gap:18px; }
+  .loginbrand{ display:flex; align-items:center; justify-content:center; gap:12px; }
+  .loginbrand .bmark{ width:46px; height:46px; font-size:24px; border-radius:11px; }
+  .loginbrand .bname b{ font-size:22px; }
+  .loginfoot{ text-align:center; font-size:11.5px; letter-spacing:.08em; color:rgba(255,255,255,.55); }
+  .bname small{ white-space:nowrap; display:block; font-size:10.5px; font-weight:600; letter-spacing:.2em; text-transform:uppercase; color:var(--brand-gold); margin-top:3px; }
   .navbtn{
-    text-align:left; border:0; background:transparent; color:var(--ink-mute);
-    padding:9px 10px; border-radius:8px; font-size:13.5px; font-weight:500; cursor:pointer;
-    display:flex; align-items:center; gap:9px;
+    text-align:left; border:0; background:transparent; color:rgba(255,255,255,.72);
+    padding:9px 11px; border-radius:8px; font-size:13.5px; font-weight:500; cursor:pointer;
+    display:flex; align-items:center; gap:10px; position:relative;
   }
-  .navbtn:hover{ background:var(--surface-2); color:var(--ink); }
-  .navbtn.active{ background:var(--accent-soft); color:var(--accent); font-weight:600; }
-  .navbtn .dot{ width:6px; height:6px; border-radius:50%; background:currentColor; opacity:.55; flex:none; }
-  .navbtn.signout{ margin-top:6px; border-top:1px solid var(--line); border-radius:0 0 8px 8px; padding-top:12px; }
+  .navbtn:hover{ background:rgba(255,255,255,.08); color:#fff; }
+  .navbtn.active{ background:rgba(255,255,255,.14); color:#fff; font-weight:600; }
+  .navbtn.active::before{ content:""; position:absolute; left:-14px; top:8px; bottom:8px; width:3px; border-radius:0 3px 3px 0; background:var(--brand-gold); }
+  .navbtn .dot{ width:6px; height:6px; border-radius:50%; background:currentColor; opacity:.5; flex:none; }
+  .navbtn.active .dot{ background:var(--brand-gold); opacity:1; }
+  .navbtn.signout{ margin-top:8px; border-top:1px solid rgba(255,255,255,.12); border-radius:0 0 8px 8px; padding-top:13px; }
   .navbtn.signout svg{ width:14px; height:14px; flex:none; margin-left:-2px; }
-  .navbtn.signout:hover{ color:var(--s-overdue); background:var(--s-overdue-bg); }
+  .navbtn.signout:hover{ color:#fff; background:rgba(255,255,255,.08); }
   .rail .spacer{ flex:1; }
   .railtools{ display:flex; gap:4px; align-items:center; padding:2px 6px; }
-  .railtools button{ border:1px solid var(--line); background:var(--surface); color:var(--ink-faint); border-radius:7px;
+  .railtools button{ border:1px solid rgba(255,255,255,.2); background:transparent; color:rgba(255,255,255,.75); border-radius:7px;
     padding:6px 9px; font-size:12px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px; }
-  .railtools button:hover{ color:var(--ink); border-color:var(--ink-faint); }
+  .railtools button:hover{ color:#fff; border-color:rgba(255,255,255,.45); }
   .railtools svg{ width:13px; height:13px; }
-  .synced{ font-size:11px; color:var(--ink-faint); padding:8px 10px; display:flex; align-items:center; gap:6px; }
+  .synced{ font-size:11px; color:rgba(255,255,255,.55); padding:8px 10px; display:flex; align-items:center; gap:6px; }
   .synced i{ width:7px; height:7px; border-radius:50%; background:var(--s-received); display:inline-block; }
   .synced.local i{ background:var(--s-pending); }
 
   .main{ padding:30px clamp(16px,4vw,52px) 90px; max-width:1160px; width:100%; min-width:0; }
 
   @media (max-width:860px){
-    .shell{ grid-template-columns:1fr; }
-    .rail{ position:static; height:auto; flex-direction:row; align-items:center; gap:4px;
-      border-right:0; border-bottom:1px solid var(--line); padding:10px 12px; overflow-x:auto; }
-    .brand{ padding:4px 8px; }
-    .brand b{ font-size:15px; }
+    .shell{ grid-template-columns:1fr; grid-template-rows:auto 1fr; }
+    .rail{ position:sticky; top:0; z-index:30; height:auto; flex-direction:row; align-items:center; gap:4px;
+      padding:10px 12px; overflow-x:auto; padding-top:calc(10px + env(safe-area-inset-top,0px)); }
+    .brand{ padding:2px 8px 2px 0; }
+    .bmark{ width:30px; height:30px; font-size:16px; }
+    .bname b{ font-size:14px; }
+    .bname small{ font-size:9px; }
+    .navbtn.active::before{ left:10px; right:10px; top:auto; bottom:2px; width:auto; height:3px; border-radius:3px; }
     .rail .spacer, .rail .synced{ display:none; }
     .navbtn{ white-space:nowrap; }
-    .navbtn.signout{ margin-top:0; border-top:0; border-left:1px solid var(--line); border-radius:8px; padding-top:7px; }
+    .navbtn.signout{ margin-top:0; border-top:0; border-left:1px solid rgba(255,255,255,.15); border-radius:8px; padding-top:9px; }
     .main{ padding:22px 16px 72px; }
   }
 
   .phead{ display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:20px; flex-wrap:wrap; }
-  .phead h1{ font-size:26px; }
+  .phead h1{ font-size:26px; font-weight:700; color:var(--brand-navy); }
+  :root[data-theme="dark"] .phead h1{ color:var(--ink); }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .phead h1{ color:var(--ink); } }
   .phead p{ margin:4px 0 0; color:var(--ink-mute); font-size:13px; }
 
   .tabbar{ display:flex; gap:2px; margin-bottom:18px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
@@ -113,7 +131,7 @@
   .btn:hover{ border-color:var(--ink-faint); }
   .btn:disabled{ opacity:.45; cursor:not-allowed; }
   .btn.primary{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
-  .btn.primary:hover{ filter:brightness(1.05); }
+  .btn.primary:hover{ background:var(--brand-navy); border-color:var(--brand-navy); }
   .btn.ghost{ background:transparent; border-color:transparent; color:var(--ink-mute); }
   .btn.ghost:hover{ background:var(--surface-2); color:var(--ink); }
   .btn.sm{ padding:5px 9px; font-size:12px; font-weight:600; }
@@ -122,13 +140,15 @@
   .icon-btn{ border:0; background:transparent; color:var(--ink-faint); cursor:pointer; font-size:15px; padding:6px; border-radius:6px; line-height:1; }
   .icon-btn:hover{ background:var(--surface-2); color:var(--ink); }
   .rowbtns{ display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; align-items:center; }
+  td.num .btn, td.num .seg, td.num select, td.num a, .agecells .v a{ font-family:"Inter", "Segoe UI", Helvetica, Arial, sans-serif; }
+  td.num .rowbtns{ white-space:normal; }
 
   .tiles{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
   @media (max-width:860px){ .tiles{ grid-template-columns:repeat(2,1fr); } }
   .tile{ background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--line-strong);
     border-radius:var(--radius); padding:14px 15px; box-shadow:var(--shadow); }
   .tile .k{ font-size:11px; text-transform:uppercase; letter-spacing:.09em; color:var(--ink-faint); font-weight:600; }
-  .tile .n{ font-family:"Spectral",Georgia,serif; font-size:30px; font-weight:600; margin-top:4px; line-height:1; }
+  .tile .n{ font-family:"IBM Plex Sans","Inter",sans-serif; font-size:30px; font-weight:600; margin-top:4px; line-height:1; }
   .tile .amt{ font-size:12.5px; color:var(--ink-mute); margin-top:6px; }
   .tile.toraise{ border-left-color:var(--s-pending); }
   .tile.awaiting{ border-left-color:var(--s-raised); }
@@ -140,13 +160,13 @@
     border-radius:var(--radius); padding:12px 16px; box-shadow:var(--shadow); margin-bottom:22px; font-size:13px; color:var(--ink); }
   .strip .lab{ display:block; font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-faint); font-weight:700; margin-bottom:2px; }
   .strip b{ font-family:"IBM Plex Mono",monospace; font-weight:500; }
-  .strip .fyname{ font-family:"Spectral",Georgia,serif; }
+  .strip .fyname{ font-family:"IBM Plex Sans","Inter",sans-serif; }
 
   .monthbar{ display:flex; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
   .monthbar .nav{ display:flex; align-items:center; gap:2px; border:1px solid var(--line-strong); border-radius:8px; background:var(--surface); }
   .monthbar .nav button{ border:0; background:transparent; color:var(--ink-mute); cursor:pointer; font-size:15px; padding:7px 11px; }
   .monthbar .nav button:hover{ color:var(--ink); }
-  .monthbar .nav span{ padding:0 6px; font-weight:600; font-family:"Spectral",Georgia,serif; font-size:15px; min-width:132px; text-align:center; }
+  .monthbar .nav span{ padding:0 6px; font-weight:600; font-family:"IBM Plex Sans","Inter",sans-serif; font-size:15px; min-width:132px; text-align:center; }
   .monthbar input[type=month]{ width:auto; font-family:inherit; font-size:12px; padding:6px 8px; border:1px solid var(--line-strong);
     border-radius:8px; background:var(--surface); color:var(--ink-mute); }
   .monthbar .grow{ flex:1; }
@@ -198,7 +218,7 @@
   .fab{ position:fixed; right:calc(20px + env(safe-area-inset-right,0px)); bottom:calc(20px + env(safe-area-inset-bottom,0px)); z-index:40;
     display:flex; align-items:center; gap:8px; border:0; border-radius:999px; padding:13px 19px 13px 15px;
     background:var(--accent); color:var(--accent-ink); font-family:inherit; font-size:14px; font-weight:600; line-height:1;
-    box-shadow:0 2px 4px rgba(0,0,0,.12), 0 12px 28px -8px rgba(31,111,92,.55); cursor:pointer; }
+    box-shadow:0 2px 4px rgba(0,0,0,.12), 0 12px 28px -8px rgba(46,49,146,.5); cursor:pointer; }
   .fab:hover{ filter:brightness(1.07); }
   .fab svg{ width:19px; height:19px; }
   @media print{ .fab{ display:none !important; } }
@@ -224,7 +244,7 @@
   .ahead{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 14px 12px 16px; border-bottom:1px solid var(--line); }
   .atitle{ display:flex; align-items:center; gap:10px; }
   .atitle svg{ width:22px; height:22px; color:var(--accent); flex:none; }
-  .atitle b{ display:block; font-family:"Spectral",Georgia,serif; font-size:17px; }
+  .atitle b{ display:block; font-family:"IBM Plex Sans","Inter",sans-serif; font-size:17px; }
   .atitle span{ display:block; font-size:11.5px; color:var(--ink-faint); }
   .amsgs{ flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:12px; background:var(--paper); }
   .amsg{ display:flex; }
@@ -299,7 +319,7 @@
   .lirow .icon-btn{ font-size:13px; }
   #livetot{ margin-top:2px; }
 
-  .overlay{ position:fixed; inset:0; background:rgba(20,18,12,.44); display:flex; align-items:flex-start; justify-content:center;
+  .overlay{ position:fixed; inset:0; background:rgba(17,18,60,.46); display:flex; align-items:flex-start; justify-content:center;
     padding:40px 16px; z-index:50; overflow-y:auto; }
   .modal{ background:var(--surface); border:1px solid var(--line-strong); border-radius:14px; width:100%; max-width:520px;
     box-shadow:0 24px 70px -20px rgba(0,0,0,.5); }
@@ -332,7 +352,7 @@
   .agecells .c{ padding:14px 16px; border-right:1px solid var(--line); }
   .agecells .c:last-child{ border-right:0; }
   .agecells .k{ font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-faint); font-weight:700; }
-  .agecells .n{ font-family:"Spectral",Georgia,serif; font-size:22px; margin-top:3px; }
+  .agecells .n{ font-family:"IBM Plex Sans","Inter",sans-serif; font-size:22px; margin-top:3px; }
   .agecells .v{ font-size:12px; color:var(--ink-mute); font-family:"IBM Plex Mono",monospace; }
   .agecells .c.hot .n{ color:var(--s-overdue); }
 
@@ -440,8 +460,8 @@
 <div class="shell">
   <nav class="rail">
     <div class="brand">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4.5h9a2 2 0 0 1 2 2V21a2 2 0 0 0-2-2H4z"/><path d="M20 4.5h-5a2 2 0 0 0-2 2V21a2 2 0 0 1 2-2h5z"/></svg>
-      <b>Billing Book</b>
+      <span class="bmark" aria-hidden="true">A</span>
+      <span class="bname"><b>APRA</b><small>Dubai CRM</small></span>
     </div>
     <button class="navbtn" data-act="nav" data-view="prospects"><span class="dot"></span>Proposed clients</button>
     <button class="navbtn" data-act="nav" data-view="meetings"><span class="dot"></span>Meetings</button>
@@ -494,7 +514,7 @@
     o.plugin = function(name){ return o.plugins[name] || (o.plugins[name] = o.cap.registerPlugin(name)); };
     return o;
   })();
-  var APP_TITLE = document.title || "Billing Book";
+  var APP_TITLE = document.title || "APRA Dubai CRM";
   var FREQ = { monthly:"Monthly", quarterly:"Quarterly", annually:"Annually", onetime:"One-time" };
   var FREQ_PER_YEAR = { monthly:12, quarterly:4, annually:1, onetime:0 };
   var DEFAULT_SETTINGS = {
@@ -739,10 +759,12 @@
       if(!this.overlay){
         this.overlay=document.createElement("div");
         this.overlay.className="overlay";
-        this.overlay.style.cssText="align-items:center;background:var(--paper);z-index:80";
+        this.overlay.style.cssText="align-items:center;background:radial-gradient(1200px 600px at 20% 0%, #2e3192 0%, #1a1c6e 45%, #121350 100%);z-index:80";
         document.body.appendChild(this.overlay);
       }
-      this.overlay.innerHTML='<div class="modal" style="max-width:400px" role="dialog" aria-labelledby="cloudTitle">'+inner+'</div>';
+      this.overlay.innerHTML='<div class="loginwrap"><div class="loginbrand"><span class="bmark" aria-hidden="true">A</span><span class="bname"><b>APRA</b><small>Dubai CRM</small></span></div>'
+        + '<div class="modal" style="max-width:400px" role="dialog" aria-labelledby="cloudTitle">'+inner+'</div>'
+        + '<div class="loginfoot">APRA &amp; Associates LLP · Dubai</div></div>';
       return this.overlay;
     },
     _hideOverlay:function(){ if(this.overlay){ this.overlay.remove(); this.overlay=null; } },
@@ -1546,7 +1568,7 @@
         + '<span class="step">'+(done?"✓":n)+'</span><span>'+esc(label)+'</span></button>';
     }
     return '<div class="card"><div class="empty">'
-      + '<h2>Welcome to your Billing Book</h2>'
+      + '<h2>Welcome to APRA Dubai CRM</h2>'
       + '<p>Set up once, then each month this dashboard tells you exactly which invoices to raise and tracks them through to payment.</p>'
       + '<div class="checklist">'
       + step(hasBiz,1,"Add your company details","settings")
@@ -1623,8 +1645,10 @@
   /* ============ Tasks ============ */
   var CHECK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   function taskList(){ return Object.keys(state.tasks).map(function(k){ return state.tasks[k]; }); }
+  /* a task belongs to a client directly, or through the proposed client that became them */
+  function taskForClient(t, cid){ return t.clientId===cid || (!!t.party && samePartyRef(t.party, "c:"+cid)); }
   function clientTaskLink(cid){
-    var n=taskList().filter(function(t){ return t.clientId===cid && !t.done; }).length;
+    var n=taskList().filter(function(t){ return taskForClient(t,cid) && !t.done; }).length;
     return n ? '<div class="sub2"><a href="#" data-act="clientTasks" data-id="'+esc(cid)+'">'+n+' open task'+(n===1?"":"s")+'</a></div>' : '';
   }
   function viewTasks(){
@@ -1637,7 +1661,7 @@
       if(W==="me" && who!==me) return false;
       if(W==="none" && who) return false;
       if(W && W!=="me" && W!=="none" && who!==W) return false;
-      if(C && t.clientId!==C) return false;
+      if(C && !taskForClient(t,C)) return false;
       return true;
     }).sort(function(a,b){
       if(!!a.done!==!!b.done) return a.done?1:-1;
@@ -1664,7 +1688,8 @@
     }
     var rows = list.length ? list.map(function(t){
       var dueCls = !t.done && t.dueDate ? (t.dueDate<today ? " over" : (daysBetween(today,t.dueDate)<=3 ? " soon" : "")) : "";
-      var cli = t.clientId && state.clients[t.clientId] ? '<a href="#" data-act="clientTasks" data-id="'+esc(t.clientId)+'">'+esc(state.clients[t.clientId].name)+'</a> · ' : '';
+      var cli = t.clientId && state.clients[t.clientId] ? '<a href="#" data-act="clientTasks" data-id="'+esc(t.clientId)+'">'+esc(state.clients[t.clientId].name)+'</a> · '
+        : (t.party ? partyLink(t.party)+' · ' : '');
       var meta = cli + '<b>'+esc(fmtDate(recDate(t)))+'</b> · Added by <b>'+esc(personName(t.createdBy)||"—")+'</b> · '+esc(fmtStamp(t.createdAt))
         + (t.done ? '<br>Done by <b>'+esc(personName(t.doneBy)||"—")+'</b> · '+esc(fmtStamp(t.doneAt)) : '')
         + (t.via==="voice" ? ' · by voice' : '');
@@ -1682,10 +1707,11 @@
       + '<th></th><th>Task</th><th>Assigned to</th><th>Due</th><th class="num"></th>'
       + '</tr></thead><tbody>'+rows+'</tbody></table></div></div>';
   }
-  function openTaskModal(id){
-    var t = id ? state.tasks[id] : { text:"", date:todayISO(), dueDate:"", assignee:"", clientId: state.taskClient||"" };
+  function openTaskModal(id, preset){
+    var t = id ? state.tasks[id] : { text:"", date:todayISO(), dueDate:"", assignee:"", clientId: state.taskClient||"", party: preset||"" };
     var whoOpts=[["","— Not assigned —"]].concat(teamOptions());
-    var cliOpts=[["","— No client —"]].concat(clientOptionsSorted());
+    var cliOpts=partyOptions(!!id).map(function(o){ return o[0]==="" ? ["","— No client —"] : o; });
+    var curParty = t.party || (t.clientId ? "c:"+t.clientId : "");
     openModal({
       title: id ? "Edit task" : "Add task", wide:true,
       body:'<div class="fgrid">'
@@ -1693,7 +1719,7 @@
         + fld("date","Date", recDate(t), 'type="date" required')
         + fld("dueDate","Due date", t.dueDate||"", 'type="date"')
         + fldSel("assignee","Assigned to", t.assignee||"", whoOpts)
-        + fldSel("clientId","Client", t.clientId||"", cliOpts, true)
+        + fldSel("party","Client or proposed client", curParty, cliOpts, true)
         + '</div>'
         + (id ? '<p class="note">Added by <b>'+esc(personName(t.createdBy)||"—")+'</b> on '+esc(fmtStamp(t.createdAt))
           + (t.done ? ' · done by <b>'+esc(personName(t.doneBy)||"—")+'</b> on '+esc(fmtStamp(t.doneAt)) : '')+'</p>' : ''),
@@ -1702,7 +1728,8 @@
         if(!text){ toast("Write the task"); return; }
         var newId = id || ("t-"+uid());
         store.set("tasks", newId, Object.assign({}, t, {
-          id:newId, text:text, date:fd.get("date")||todayISO(), assignee:fd.get("assignee")||"", dueDate:fd.get("dueDate")||"", clientId:fd.get("clientId")||"",
+          id:newId, text:text, date:fd.get("date")||todayISO(), assignee:fd.get("assignee")||"", dueDate:fd.get("dueDate")||"",
+          clientId: (fd.get("party")||"").slice(0,2)==="c:" ? fd.get("party").slice(2) : "", party: fd.get("party")||"",
           createdAt: t.createdAt || Date.now(), createdBy: t.createdBy || cloud.email || "",
           done: !!t.done, doneAt: t.doneAt||null, doneBy: t.doneBy||"", updatedAt: Date.now(), via: t.via || "typed"
         }));
@@ -1971,11 +1998,19 @@
         +   '<div class="tmeta"><b>'+esc(fmtDate(recDate(p)))+'</b> · '+recBy(p)+(st==="converted"&&p.clientId?' · now existing client '+partyLink("c:"+p.clientId):'')+'</div></td>'
         + '<td>'+(p.email?esc(p.email):'<span class="muted">—</span>')+(p.phone?'<div class="sub2">'+esc(p.phone)+'</div>':'')+'</td>'
         + '<td>'+(p.source?esc(p.source):'<span class="muted">—</span>')+(p.notes?'<div class="sub2">'+esc(p.notes)+'</div>':'')+'</td>'
-        + '<td>'+partyLinks("p:"+p.id)+'</td>'
+        + '<td>'+partyLinks("p:"+p.id)+(function(){
+            var last=Object.keys(state.proposals).map(function(k){ return state.proposals[k]; }).filter(function(x){ return samePartyRef(x.to,"p:"+p.id); })
+              .sort(function(a,b){ return (b.dateSent||"")<(a.dateSent||"")?-1:1; })[0];
+            if(!last) return "";
+            var stl=last.status||"sent";
+            return '<div class="sub2">Latest proposal: <span class="pill '+({sent:"raised",accepted:"received",rejected:"overdue"}[stl])+'">'+esc(stl)+'</span></div>'
+              + (stl==="rejected" && st==="open" ? '<div class="sub2"><a href="#" data-act="prospectLost" data-id="'+esc(p.id)+'">Mark as lost?</a></div>' : '');
+          })()+'</td>'
         + '<td><span class="pill '+({open:"raised",converted:"received",lost:"toraise"}[st])+'">'+esc(PROSPECT_ST[st])+'</span></td>'
         + '<td class="num"><div class="rowbtns">'
         + (st==="open"?'<button class="btn sm" data-act="addMeetingFor" data-ref="p:'+esc(p.id)+'">+ Meeting</button>'
             + '<button class="btn sm" data-act="addProposalFor" data-ref="p:'+esc(p.id)+'">+ Proposal</button>'
+            + '<button class="btn sm" data-act="addTaskFor" data-ref="p:'+esc(p.id)+'">+ Task</button>'
             + '<button class="btn sm primary" data-act="convertProspect" data-id="'+esc(p.id)+'">Make existing client</button>':'')
         + '<button class="btn sm" data-act="editProspect" data-id="'+esc(p.id)+'">Edit</button>'
         + '<button class="btn sm danger" data-act="delProspect" data-id="'+esc(p.id)+'">Delete</button>'
@@ -2010,7 +2045,14 @@
   function convertProspect(pid, then){
     var p=state.prospects[pid]; if(!p) return;
     if(p.status==="converted" && p.clientId && state.clients[p.clientId]){ if(then) then(p.clientId); return; }
-    var cid="c-"+uid(), now=Date.now();
+    var now=Date.now(), key=function(x){ return String(x||"").toLowerCase().replace(/\b(llc|l\.l\.c|fze|fzco|fz-llc|fzc|ltd|limited)\b|[^a-z0-9]/g,""); };
+    var same=Object.keys(state.clients).filter(function(k){ return key(state.clients[k].name)===key(p.name); })[0];
+    if(same){
+      store.set("prospects", pid, Object.assign({}, p, { status:"converted", clientId:same, convertedAt:now, convertedBy:cloud.email||"" }));
+      toast(p.name+" linked to existing client "+state.clients[same].name);
+      if(then) then(same); return;
+    }
+    var cid="c-"+uid();
     store.set("clients", cid, { id:cid, name:p.name, contact:p.contact||"", phone:p.phone||"", email:p.email||"", trn:"", address:"",
       vat:{ on:false, period:"quarterly", firstEnd:"" }, ct:{ on:false }, audit:{ on:false }, fyEnd:"", createdAt:now, createdBy:cloud.email||"", fromProspect:pid });
     store.set("prospects", pid, Object.assign({}, p, { status:"converted", clientId:cid, convertedAt:now, convertedBy:cloud.email||"" }));
@@ -2234,7 +2276,7 @@
     var head='<div class="phead"><div><h1>Reports</h1><p>Pivot of invoices and amounts, and where your money is stuck.</p></div>'
       + '<div style="display:flex;align-items:center;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface)">'
       + '<button class="btn ghost sm" data-act="fy" data-dir="-1">‹</button>'
-      + '<span style="font-family:Spectral,Georgia,serif;font-weight:600;padding:0 8px">Year '+esc(fyPretty(fy))+'</span>'
+      + '<span style="font-family:"IBM Plex Sans",Inter,sans-serif;font-weight:600;padding:0 8px">Year '+esc(fyPretty(fy))+'</span>'
       + '<button class="btn ghost sm" data-act="fy" data-dir="1">›</button>'
       + '<button class="btn ghost sm" data-act="fy" data-dir="0">Now</button>'
       + '</div></div>';
@@ -2298,7 +2340,29 @@
       + '<div class="scroll"><table><thead><tr><th>Client</th><th>No.</th><th>Invoice date</th><th class="num">Outstanding for</th><th class="num">Amount</th><th class="num"></th></tr></thead>'
       + '<tbody>'+odRows+'</tbody></table></div></div>';
 
-    return head + monthlyCard + clientCard + ageCard;
+    var pipe=(function(){
+      var today=todayISO(), y=String(new Date().getFullYear());
+      var pros=Object.keys(state.prospects).map(function(k){ return state.prospects[k]; });
+      var props=Object.keys(state.proposals).map(function(k){ return state.proposals[k]; });
+      var meets=Object.keys(state.meetings).map(function(k){ return state.meetings[k]; });
+      function yr(x){ return num(x.amount)*(x.frequency&&x.frequency!=="onetime"?FREQ_PER_YEAR[x.frequency]:1); }
+      var open=pros.filter(function(p){ return (p.status||"open")==="open"; }).length;
+      var conv=pros.filter(function(p){ return p.status==="converted" && String(new Date(p.convertedAt||0).getFullYear())===y; }).length;
+      var upcoming=meets.filter(function(m){ return (m.status||"scheduled")==="scheduled" && m.date>=today && m.date<=addDaysISO(today,30); }).length;
+      var held=meets.filter(function(m){ return m.status==="completed" && (m.date||"").slice(0,4)===y; }).length;
+      var sent=props.filter(function(x){ return (x.status||"sent")==="sent"; }), acc=props.filter(function(x){ return x.status==="accepted" && (x.dateSent||"").slice(0,4)===y; });
+      var decided=props.filter(function(x){ return x.status==="accepted"||x.status==="rejected"; }).length;
+      var winRate = decided ? Math.round(props.filter(function(x){ return x.status==="accepted"; }).length/decided*100)+"%" : "—";
+      function cell(k,n,v,view){ return '<div class="c"><div class="k">'+esc(k)+'</div><div class="n mono">'+n+'</div><div class="v">'+(view?'<a href="#" data-act="nav" data-view="'+view+'">'+esc(v)+'</a>':esc(v))+'</div></div>'; }
+      return '<div class="card"><div class="card-h"><h2>Pipeline</h2><span class="sub">proposed clients → meetings → proposals → existing clients</span></div>'
+        + '<div class="agecells">'
+        + cell("Proposed clients (open)", open, "converted this year: "+conv, "prospects")
+        + cell("Meetings next 30 days", upcoming, "held this year: "+held, "meetings")
+        + cell("Proposals awaiting reply", sent.length, money(sent.reduce(function(a,x){ return a+yr(x); },0))+" a year", "proposals")
+        + cell("Accepted this year", acc.length, money(acc.reduce(function(a,x){ return a+yr(x); },0))+" a year · win rate "+winRate, "proposals")
+        + '</div></div>';
+    })();
+    return head + pipe + monthlyCard + clientCard + ageCard;
   }
 
   /* ---- Settings ---- */
@@ -2564,6 +2628,9 @@
     addMeeting:function(){ openMeetingModal(null); },
     addMeetingFor:function(el){ openMeetingModal(null, { with:el.dataset.ref }); },
     addProposalFor:function(el){ openProposalModal(null, el.dataset.ref); },
+    addTaskFor:function(el){ openTaskModal(null, el.dataset.ref); },
+    prospectLost:function(el){ var p=state.prospects[el.dataset.id]; if(!p) return;
+      store.set("prospects", p.id, Object.assign({}, p, { status:"lost", updatedAt:Date.now() })); toast(p.name+" marked as lost"); },
     partyMeetings:function(el){ state.view="meetings"; state.meetParty=el.dataset.ref; state.meetFilter="all"; render(); window.scrollTo(0,0); },
     partyProposals:function(el){ state.view="proposals"; state.propParty=el.dataset.ref; state.propFilter="all"; render(); window.scrollTo(0,0); },
     clearParty:function(el){ state[el.dataset.k]=""; render(); },

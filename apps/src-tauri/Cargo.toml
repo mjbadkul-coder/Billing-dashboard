@@ -1,7 +1,7 @@
 [package]
 name = "apra-billing-book"
 version = "1.0.0"
-description = "APRA Billing Book desktop app"
+description = "APRA Dubai CRM desktop app"
 authors = ["APRA & Associates LLP"]
 edition = "2021"
 

@@ -2,7 +2,7 @@
   "name": "apra-billing-book-apps",
   "version": "1.0.0",
   "private": true,
-  "description": "Native app wrappers for the Billing Book website (Android via Capacitor, Windows/macOS via Tauri)",
+  "description": "Native app wrappers for the APRA Dubai CRM website (Android via Capacitor, Windows/macOS via Tauri)",
   "type": "module",
   "scripts": {
     "prepare-www": "node scripts/prepare-www.mjs",

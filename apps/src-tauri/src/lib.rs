@@ -1,4 +1,4 @@
-// APRA Billing Book — desktop shell (Windows and macOS).
+// APRA Dubai CRM — desktop shell (Windows and macOS).
 // The window shows the bundled copy of the website (apps/www). Two small commands give the page
 // what a browser normally provides: a Save dialog for exports and the system print dialog.
 use tauri_plugin_dialog::DialogExt;
@@ -35,5 +35,5 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![save_text_file, print_page])
         .run(tauri::generate_context!())
-        .expect("error while running APRA Billing Book");
+        .expect("error while running APRA Dubai CRM");
 }

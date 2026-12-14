@@ -1,4 +1,4 @@
-# APRA Billing Book
+# APRA Dubai CRM
 
 A billing / invoicing and compliance tracker for a UAE professional-services firm: clients, recurring
 assignments, a month-by-month invoice ledger, UAE VAT tax invoices tracked **Pending → Raised →
@@ -11,10 +11,10 @@ Received**, receivables ageing, and VAT / corporate tax / audit deadlines — sh
 
 | Platform | Direct link (always the newest version) |
 |---|---|
-| Android | [APRA-Billing-Book-Android.apk](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Billing-Book-Android.apk) |
-| Windows 10 / 11 | [APRA-Billing-Book-Windows-Setup.exe](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Billing-Book-Windows-Setup.exe) · [.msi](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Billing-Book-Windows.msi) |
-| macOS 11+ (Intel + Apple silicon) | [APRA-Billing-Book-macOS.dmg](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Billing-Book-macOS.dmg) |
-| Google Play upload | [APRA-Billing-Book-Android.aab](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Billing-Book-Android.aab) |
+| Android | [APRA-Dubai-CRM-Android.apk](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Dubai-CRM-Android.apk) |
+| Windows 10 / 11 | [APRA-Dubai-CRM-Windows-Setup.exe](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Dubai-CRM-Windows-Setup.exe) · [.msi](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Dubai-CRM-Windows.msi) |
+| macOS 11+ (Intel + Apple silicon) | [APRA-Dubai-CRM-macOS.dmg](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Dubai-CRM-macOS.dmg) |
+| Google Play upload | [APRA-Dubai-CRM-Android.aab](https://github.com/mjbadkul-coder/billing-dashboard/releases/latest/download/APRA-Dubai-CRM-Android.aab) |
 | iPhone / iPad, any browser | Web app: https://billing-dashboard-mu.vercel.app (Safari → Share → Add to Home Screen) |
 
 All releases: https://github.com/mjbadkul-coder/billing-dashboard/releases

@@ -3,19 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Download APRA Billing Book</title>
+<title>Download APRA Dubai CRM</title>
 <link rel="icon" href="app-icon.png">
-<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@600&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans:wght@600;700&display=swap" rel="stylesheet">
 <style>
-  :root{ --paper:#f7f6f2; --surface:#fffdf8; --ink:#23211c; --mute:#6b6659; --line:#e4dfd0; --accent:#1f6f5c; --accent-soft:#e3efe9; }
-  @media (prefers-color-scheme: dark){ :root{ --paper:#1a1917; --surface:#232120; --ink:#ece7db; --mute:#a49c8b; --line:#38352f; --accent:#54c0a4; --accent-soft:#1e332d; } }
+  :root{ --paper:#f4f5fb; --surface:#ffffff; --ink:#111118; --mute:#505267; --line:#e3e5f1; --accent:#2e3192; --accent-soft:#e8e9f8; --navy:#1a1c6e; --gold:#c09a5b; }
+  @media (prefers-color-scheme: dark){ :root{ --paper:#0e0f26; --surface:#16183a; --ink:#eceef9; --mute:#a9acc8; --line:#2a2d5c; --accent:#8f93ff; --accent-soft:#252966; --navy:#0b0c24; --gold:#d6b37a; } }
   *{ box-sizing:border-box; }
-  body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 "Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  body{ margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
     padding:40px 18px calc(40px + env(safe-area-inset-bottom)); }
   main{ max-width:760px; margin:0 auto; }
   header{ display:flex; align-items:center; gap:16px; margin-bottom:8px; }
   header img{ width:64px; height:64px; border-radius:14px; }
-  h1{ font-family:"Spectral",Georgia,serif; font-weight:600; font-size:30px; margin:0; line-height:1.15; }
+  h1{ font-family:"IBM Plex Sans","Inter",sans-serif; font-weight:700; font-size:30px; margin:0; line-height:1.15; color:var(--navy); }
+  @media (prefers-color-scheme: dark){ h1{ color:var(--ink); } }
   .lead{ color:var(--mute); margin:6px 0 28px; }
   .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
   .card{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px; display:flex; flex-direction:column; gap:8px; }
@@ -24,7 +25,7 @@
   .card p{ margin:0; color:var(--mute); font-size:13px; }
   .btn{ display:inline-block; text-align:center; text-decoration:none; background:var(--accent); color:#fff; font-weight:600;
     border-radius:9px; padding:10px 14px; margin-top:auto; }
-  @media (prefers-color-scheme: dark){ .btn{ color:#10221d; } }
+  @media (prefers-color-scheme: dark){ .btn{ color:#0e0f26; } }
   .alt{ font-size:12.5px; color:var(--mute); }
   .alt a, .foot a{ color:var(--accent); }
   .tag{ font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); }
@@ -36,30 +37,30 @@
 <main>
   <header>
     <img src="app-icon.png" alt="">
-    <div><h1>APRA Billing Book</h1></div>
+    <div><h1>APRA Dubai CRM</h1><div style="color:var(--gold);font-weight:600;letter-spacing:.12em;font-size:12px;text-transform:uppercase">APRA &amp; Associates LLP · Dubai</div></div>
   </header>
-  <p class="lead">Clients, invoices, receivables and VAT / corporate tax deadlines — the same book, live for the whole team. Sign in with your Billing Book email and password.</p>
+  <p class="lead">Proposed clients, meetings, proposals, existing clients, assignments, compliance deadlines, tasks and invoices — live for the whole team. Sign in with your APRA Dubai CRM email and password.</p>
 
   <div class="grid">
     <section class="card" data-os="android">
       <span class="tag" hidden>Your device</span>
       <h2>Android</h2>
       <p>Phones and tablets, Android 8 or newer.</p>
-      <a class="btn" data-file="APRA-Billing-Book-Android.apk">Download APK</a>
+      <a class="btn" data-file="APRA-Dubai-CRM-Android.apk">Download APK</a>
       <span class="alt">First install: allow your browser to “install unknown apps” when Android asks.</span>
     </section>
     <section class="card" data-os="windows">
       <span class="tag" hidden>Your device</span>
       <h2>Windows</h2>
       <p>Windows 10 and 11.</p>
-      <a class="btn" data-file="APRA-Billing-Book-Windows-Setup.exe">Download for Windows</a>
-      <span class="alt">Or the <a data-file="APRA-Billing-Book-Windows.msi">MSI installer</a> for IT-managed PCs. If “Windows protected your PC” appears: More info → Run anyway.</span>
+      <a class="btn" data-file="APRA-Dubai-CRM-Windows-Setup.exe">Download for Windows</a>
+      <span class="alt">Or the <a data-file="APRA-Dubai-CRM-Windows.msi">MSI installer</a> for IT-managed PCs. If “Windows protected your PC” appears: More info → Run anyway.</span>
     </section>
     <section class="card" data-os="mac">
       <span class="tag" hidden>Your device</span>
       <h2>macOS</h2>
       <p>macOS 11 or newer, Intel and Apple silicon.</p>
-      <a class="btn" data-file="APRA-Billing-Book-macOS.dmg">Download for Mac</a>
+      <a class="btn" data-file="APRA-Dubai-CRM-macOS.dmg">Download for Mac</a>
       <span class="alt">Drag the app to Applications. First time: right-click it → Open.</span>
     </section>
     <section class="card" data-os="web">
