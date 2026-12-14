@@ -344,7 +344,7 @@
   .crow{ display:grid; grid-template-columns:minmax(170px,1.25fr) minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr); gap:10px; align-items:center; padding:9px 12px; border-top:1px solid var(--line); }
   .crow:first-child{ border-top:0; }
   .crow.chead{ background:var(--surface-2); font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-faint); padding:7px 12px; }
-  .crow select, .crow input[type=month]{ width:100%; }
+  .crow select, .crow input[type=month], .crow input[type=date], .crow input[name=otherName]{ width:100%; }
   .crow .checkline{ font-weight:600; font-size:13px; margin:0; }
   .cdue{ font-size:12.5px; color:var(--ink-mute); display:flex; align-items:center; gap:6px; }
   .cdue input{ width:58px; }
@@ -1047,8 +1047,25 @@
                              ct:{on}, audit:{on}, fyEnd:"YYYY-MM" (first financial year end tracked)
      Obligations are computed from those settings; only the filing status is stored,
      in the "compliance" collection, keyed clientId__type__periodEnd. */
-  var COMP_TYPES = { vat:"VAT return", ct:"Corporate tax return", audit:"Annual audit", ia:"Internal audit", aml:"AML compliance" };
-  var COMP_SHORT = { vat:"VAT", ct:"CT", audit:"Audit", ia:"Internal audit", aml:"AML" };
+  var COMP_TYPES = { vat:"VAT return", ct:"Corporate tax return", audit:"Annual audit", ia:"Internal audit", aml:"AML compliance", acct:"Accounting", other:"Other assignment" };
+  var COMP_SHORT = { vat:"VAT", ct:"CT", audit:"Audit", ia:"Internal audit", aml:"AML", acct:"Accounting", other:"Other" };
+  function compTypeName(x){ return x.type==="other" ? ((x.client.other && x.client.other.name) || "Other assignment") : COMP_TYPES[x.type]; }
+  /* Accounting: the period end is a date. Weekly = every 7 days; twice a month = 15th and month end;
+     monthly / quarterly = month ends; other = one period end. Due = N days after each period end. */
+  var ACCT_CYCLES = [["weekly","Weekly"],["twicemonthly","Twice a month"],["monthly","Monthly"],["quarterly","Quarterly"],["other","Other (one date)"]];
+  var ACCT_LABEL = {}; ACCT_CYCLES.forEach(function(x){ ACCT_LABEL[x[0]]=x[1]; });
+  function acctNextEnd(pe, cyc){
+    var p=pe.split("-").map(Number), ymS=pe.slice(0,7), last=lastDayOf(ymS);
+    if(cyc==="weekly") return addDaysISO(pe,7);
+    if(cyc==="twicemonthly") return p[2]<=15 && pe!==last ? (p[2]<15 ? ymS+"-15" : last) : addMonths(ymS,1)+"-15";
+    if(cyc==="quarterly") return lastDayOf(addMonths(ymS,3));
+    return lastDayOf(addMonths(ymS,1));
+  }
+  function acctFirstEnd(d, cyc){
+    if(cyc==="monthly"||cyc==="quarterly") return lastDayOf(d.slice(0,7));
+    if(cyc==="twicemonthly"){ var dd=+d.slice(8,10); return dd<=15 ? d.slice(0,7)+"-15" : lastDayOf(d.slice(0,7)); }
+    return d;
+  }
   /* Internal audit and AML: the firm sets the cycle, the first period end and how many days after
      each period end it falls due (weekends / listed holidays move it to the next working day). */
   var CYCLE_MONTHS = { monthly:1, quarterly:3, halfyearly:6, annually:12, onetime:0 };
@@ -1060,7 +1077,7 @@
     var raw=addDaysISO(lastDayOf(periodEnd), Math.max(0, parseInt(days,10)||0));
     return { raw:raw, due:nextWorkingDay(raw, hol) };
   }
-  function cycleLabel(type, x){ return type==="vat" ? (x.period==="monthly"?"Monthly":"Quarterly") : (CUSTOM_COMP.indexOf(type)>=0 ? (CYCLE_LABEL[x.period]||"") : "Annual"); }
+  function cycleLabel(type, x){ if(type==="acct") return ACCT_LABEL[x.period]||""; if(type==="other") return "One-off"; return type==="vat" ? (x.period==="monthly"?"Monthly":"Quarterly") : (CUSTOM_COMP.indexOf(type)>=0 ? (CYCLE_LABEL[x.period]||"") : "Annual"); }
   var COMP_STATUS = { pending:"Pending", progress:"In progress", filed:"Filed" };
 
   function lastDayOf(ymStr){ var p=ymStr.split("-").map(Number); return ymStr+"-"+pad(new Date(p[0],p[1],0).getDate()); }
@@ -1092,6 +1109,14 @@
   function ctDueDate(fyEnd){ var n=num(state.settings.ctMonths)||9; var d=lastDayOf(addMonths(fyEnd,n)); return { raw:d, due:d }; }
   function compId(cid,type,pe){ return cid+"__"+type+"__"+pe; }
   function periodLabel(type, pe, period){
+    if(type==="other") return "Due "+fmtDate(pe);
+    if(type==="acct"){
+      if(period==="weekly") return "Week ending "+fmtDate(pe);
+      if(period==="twicemonthly"){ var mm=monthShort(pe.slice(0,7)); return (+pe.slice(8,10)<=15 ? "1–15 " : "16–"+(+pe.slice(8,10))+" ")+mm; }
+      if(period==="monthly") return monthShort(pe.slice(0,7));
+      if(period==="quarterly"){ var q0=monthShort(addMonths(pe.slice(0,7),-2)).split(" "), q1=monthShort(pe.slice(0,7)).split(" "); return q0[0]+(q0[1]!==q1[1]?" "+q0[1]:"")+" – "+q1[0]+" "+q1[1]; }
+      return "Period ending "+fmtDate(pe);
+    }
     if(CUSTOM_COMP.indexOf(type)>=0){
       var n=CYCLE_MONTHS[period];
       if(n===0) return "One-time · "+monthShort(pe);
@@ -1109,7 +1134,8 @@
     return "FY ended "+fmtDate(lastDayOf(pe));
   }
   function clientComplianceOn(c){ return !!(c && ((c.vat&&c.vat.on&&c.vat.firstEnd) || (c.fyEnd && ((c.ct&&c.ct.on)||(c.audit&&c.audit.on)))
-    || CUSTOM_COMP.some(function(t){ return c[t]&&c[t].on&&c[t].firstEnd; }))); }
+    || CUSTOM_COMP.some(function(t){ return c[t]&&c[t].on&&c[t].firstEnd; })
+    || (c.acct&&c.acct.on&&c.acct.firstEnd) || (c.other&&c.other.on&&c.other.due))); }
 
   /* every obligation from each client's first tracked period up to `horizon` (a due-date ISO) */
   function complianceItems(horizon){
@@ -1125,6 +1151,19 @@
       if(c.vat && c.vat.on && /^\d{4}-\d{2}$/.test(c.vat.firstEnd||"")){
         var step = c.vat.period==="monthly" ? 1 : 3, pe=c.vat.firstEnd;
         for(var i=0;i<400;i++){ var dd=vatDueDate(pe,hol); if(dd.due>horizon) break; push("vat",pe,dd,c.vat.period||"quarterly"); pe=addMonths(pe,step); }
+      }
+      if(c.acct && c.acct.on && /^\d{4}-\d{2}-\d{2}$/.test(c.acct.firstEnd||"")){
+        var ac=c.acct, cyc=ac.period||"monthly", pa=acctFirstEnd(ac.firstEnd, cyc), dd2=Math.max(0, parseInt(ac.dueDays,10)||0);
+        for(var w=0; w<800; w++){
+          var raw2=addDaysISO(pa, dd2), d4={ raw:raw2, due:nextWorkingDay(raw2, hol) };
+          if(d4.due>horizon) break;
+          push("acct", pa, d4, cyc);
+          if(cyc==="other") break;
+          pa=acctNextEnd(pa, cyc);
+        }
+      }
+      if(c.other && c.other.on && /^\d{4}-\d{2}-\d{2}$/.test(c.other.due||"") && c.other.due<=horizon){
+        push("other", c.other.due, { raw:c.other.due, due:c.other.due }, "");
       }
       CUSTOM_COMP.forEach(function(t){
         var o=c[t];
@@ -1171,7 +1210,7 @@
     var trackedClients=Object.keys(state.clients).filter(function(k){ return clientComplianceOn(state.clients[k]); });
     if(!trackedClients.length){
       return head + '<div class="card"><div class="empty"><h2>No compliance set up yet</h2>'
-        + '<p>Open a client, tick VAT, Corporate tax, Audit, Internal audit and/or AML, and enter the first period to track. Due dates then appear here automatically.</p>'
+        + '<p>Open a client, tick VAT, Corporate tax, Audit, Internal audit, AML, Accounting or Other, and enter the first period to track. Due dates then appear here automatically.</p>'
         + '<button class="btn primary" data-act="nav" data-view="clients">Go to Clients</button></div></div>';
     }
 
@@ -1210,7 +1249,7 @@
       ["y"+(yr-1),"Due in "+(yr-1)],["y"+yr,"Due in "+yr],["y"+(yr+1),"Due in "+(yr+1)]];
     function sel(name,val,opts){ return '<select data-chg="'+name+'" aria-label="'+name+'">'+opts.map(function(o){
       return '<option value="'+esc(o[0])+'"'+(o[0]===val?" selected":"")+'>'+esc(o[1])+'</option>'; }).join("")+'</select>'; }
-    var filters='<div class="filters"><div class="chips">'+chip("all","All")+chip("vat","VAT")+chip("ct","Corporate tax")+chip("audit","Audit")+chip("ia","Internal audit")+chip("aml","AML")+'</div>'
+    var filters='<div class="filters"><div class="chips">'+chip("all","All")+chip("vat","VAT")+chip("ct","Corporate tax")+chip("audit","Audit")+chip("ia","Internal audit")+chip("aml","AML")+chip("acct","Accounting")+chip("other","Other")+'</div>'
       + sel("compRange",R,rangeOpts) + sel("compClient",C,clientOpts) + '</div>';
 
     var body = rows.length ? rows.map(compRow).join("")
@@ -1228,7 +1267,7 @@
     var extra = (x.rec && (x.rec.ref||x.rec.notes)) ? '<div class="sub2">'+esc([x.rec.ref?("Ref "+x.rec.ref):"", x.rec.notes||""].filter(Boolean).join(" · "))+'</div>' : '';
     return '<tr>'
       + '<td class="cli">'+esc(x.client.name)+(clientTRN(x.client)&&x.type==="vat"?'<div class="sub2 mono">TRN '+esc(clientTRN(x.client))+'</div>':'')+'</td>'
-      + '<td>'+esc(COMP_TYPES[x.type])+(x.type==="vat"||CUSTOM_COMP.indexOf(x.type)>=0?'<div class="sub2">'+esc(cycleLabel(x.type,x))+'</div>':'')+'</td>'
+      + '<td>'+esc(compTypeName(x))+(x.type!=="ct"&&x.type!=="audit"?'<div class="sub2">'+esc(cycleLabel(x.type,x))+'</div>':'')+'</td>'
       + '<td>'+esc(x.label)+extra+'</td>'
       + '<td style="white-space:nowrap"><span class="mono">'+esc(fmtDate(x.due))+'</span>'+shifted+'<div style="margin-top:3px">'+dueText(x)+'</div></td>'
       + '<td><div class="seg nowrap">'+seg("pending","Pending","s-pending")+seg("progress","In progress","s-progress")+seg("filed","Filed","s-received")+'</div></td>'
@@ -1247,7 +1286,7 @@
   function openCompModal(id){
     var x=findComp(id); if(!x) return;
     var r=x.rec||{};
-    openModal({ title:COMP_TYPES[x.type]+" — "+x.client.name, okLabel:"Save",
+    openModal({ title:compTypeName(x)+" — "+x.client.name, okLabel:"Save",
       body:'<p class="note"><b>'+esc(x.label)+'</b> · due '+esc(fmtDate(x.due))+'</p><div class="fgrid">'
         + fldSel("status","Status", x.status, [["pending","Pending"],["progress","In progress"],["filed","Filed"]])
         + fld("filedOn","Filed on", r.filedOn||"", 'type="date"', "set automatically when marked Filed")
@@ -1266,8 +1305,8 @@
   function exportComplianceCSV(){
     var rows=[["Client","Client TRN","Obligation","Frequency","Period","Period end","Due date","Status","Filed on","Reference","Notes","Days left"]];
     complianceItems(addDaysISO(todayISO(),400)).forEach(function(x){
-      rows.push([x.client.name, clientTRN(x.client), COMP_TYPES[x.type], cycleLabel(x.type,x),
-        x.label, lastDayOf(x.periodEnd), x.due, COMP_STATUS[x.status]||x.status, (x.rec&&x.rec.filedOn)||"", (x.rec&&x.rec.ref)||"", (x.rec&&x.rec.notes)||"",
+      rows.push([x.client.name, clientTRN(x.client), compTypeName(x), cycleLabel(x.type,x),
+        x.label, x.periodEnd.length===10 ? x.periodEnd : lastDayOf(x.periodEnd), x.due, COMP_STATUS[x.status]||x.status, (x.rec&&x.rec.filedOn)||"", (x.rec&&x.rec.ref)||"", (x.rec&&x.rec.notes)||"",
         x.status==="filed"?"":x.days]);
     });
     return rows;
@@ -1548,6 +1587,8 @@
     if(c.audit&&c.audit.on) t.push("Audit");
     if(c.ia&&c.ia.on) t.push("Internal audit");
     if(c.aml&&c.aml.on) t.push("AML");
+    if(c.acct&&c.acct.on) t.push("Accounting");
+    if(c.other&&c.other.on) t.push(c.other.name||"Other");
     if(!t.length) return '<span class="muted">—</span>';
     var fy = c.fyEnd && ((c.ct&&c.ct.on)||(c.audit&&c.audit.on)) ? '<div class="sub2">FY ends '+esc(monthShort(c.fyEnd).split(" ")[0])+'</div>' : '';
     return '<div class="ctags">'+t.map(function(x){ return '<span class="ctag">'+esc(x)+'</span>'; }).join("")+'</div>'+fy;
@@ -1724,7 +1765,7 @@
         daysOutstanding: i.status==="raised" && i.invoiceDate ? Math.max(0,daysBetween(i.invoiceDate,today)) : undefined }; }),
       invoicesToRaise:{ thisMonth:toRaise(m), nextMonth:toRaise(m2) },
       compliance:complianceItems(addDaysISO(today,180)).filter(function(x){ return x.status!=="filed" || (x.rec && (x.rec.filedOn||"")>=addDaysISO(today,-90)); })
-        .map(function(x){ return { client:x.client.name, type:COMP_TYPES[x.type]||x.type,
+        .map(function(x){ return { client:x.client.name, type:compTypeName(x),
           period:x.label, due:x.due, status:x.status, overdueDays: x.overdue ? -x.days : undefined, daysLeft: !x.overdue && x.status!=="filed" ? x.days : undefined }; }),
       tasks:taskList().map(function(t){ return {
         id:t.id, text:t.text, clientId:u(t.clientId), client:t.clientId?clientName(t.clientId):undefined,
@@ -2724,6 +2765,8 @@
         if((fd.get("ctOn")||fd.get("auditOn")) && !fd.get("fyEnd")){ toast("Enter the financial year end to start tracking from"); return; }
         if(fd.get("iaOn") && !fd.get("iaFirstEnd")){ toast("Enter the first internal audit period end to track"); return; }
         if(fd.get("amlOn") && !fd.get("amlFirstEnd")){ toast("Enter the first AML period end to track"); return; }
+        if(fd.get("acctOn") && !fd.get("acctFirstEnd")){ toast("Enter the first accounting period end to track"); return; }
+        if(fd.get("otherOn") && (!fd.get("otherDue") || !(fd.get("otherName")||"").trim())){ toast("Name the other assignment and pick its due date"); return; }
         var newId = id || ("c-"+uid());
         store.set("clients", newId, {
           id:newId, name:name, since:fd.get("since")||"",
@@ -2733,6 +2776,8 @@
           vat:{ on:!!fd.get("vatOn"), period:fd.get("vatPeriod")||"quarterly", firstEnd:fd.get("vatFirstEnd")||"" },
           ct:{ on:!!fd.get("ctOn") }, audit:{ on:!!fd.get("auditOn") }, fyEnd:fd.get("fyEnd")||"",
           ia:readCustomComp(fd,"ia"), aml:readCustomComp(fd,"aml"),
+          acct:{ on:!!fd.get("acctOn"), period:fd.get("acctPeriod")||"monthly", firstEnd:fd.get("acctFirstEnd")||"", dueDays:Math.max(0, parseInt(fd.get("acctDueDays"),10)||0) },
+          other:{ on:!!fd.get("otherOn"), name:(fd.get("otherName")||"").trim(), due:fd.get("otherDue")||"" },
           createdAt: (c.createdAt || Date.now())
         });
         closeModal(); toast(id?"Client updated":"Client added");
@@ -2771,6 +2816,16 @@
       +   '<div data-l="Due" class="cdue">'+ctm+' months after year end</div></div>'
       + custom("ia","Internal audit")
       + custom("aml","AML compliance")
+      + (function(){ var a=c.acct||{};
+          return '<div class="crow">'+chk("acctOn",a.on,"Accounting")
+            + '<div data-l="Cycle">'+sel("acctPeriod",a.period||"monthly",ACCT_CYCLES,"Accounting cycle")+'</div>'
+            + '<div data-l="First period end to track"><input type="date" name="acctFirstEnd" value="'+esc(a.firstEnd||"")+'" aria-label="Accounting first period end"></div>'
+            + '<div data-l="Due" class="cdue cdays"><input type="number" name="acctDueDays" min="0" max="365" value="'+esc(a.dueDays!=null&&a.dueDays!==""?a.dueDays:15)+'" aria-label="Accounting due days"> days after</div></div>'; })()
+      + (function(){ var o=c.other||{};
+          return '<div class="crow">'+chk("otherOn",o.on,"Other assignment")
+            + '<div data-l="What"><input name="otherName" value="'+esc(o.name||"")+'" placeholder="e.g. ESR filing" aria-label="Other assignment name"></div>'
+            + '<div data-l="Due date"><input type="date" name="otherDue" value="'+esc(o.due||"")+'" aria-label="Other assignment due date"></div>'
+            + '<div data-l="Due" class="cdue">on that date</div></div>'; })()
       + '</div></div>';
   }
   function readCustomComp(fd, t){
