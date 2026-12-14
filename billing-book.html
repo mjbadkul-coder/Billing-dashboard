@@ -450,9 +450,9 @@
     <button class="navbtn" data-act="nav" data-view="assignments"><span class="dot"></span>Assignments</button>
     <button class="navbtn" data-act="nav" data-view="compliance"><span class="dot"></span>Compliance</button>
     <button class="navbtn" data-act="nav" data-view="tasks"><span class="dot"></span>Tasks</button>
+    <button class="navbtn" data-act="nav" data-view="dashboard"><span class="dot"></span>Invoice dashboard</button>
     <button class="navbtn" data-act="nav" data-view="reports"><span class="dot"></span>Reports</button>
     <button class="navbtn" data-act="nav" data-view="settings"><span class="dot"></span>Settings</button>
-    <button class="navbtn" data-act="nav" data-view="dashboard"><span class="dot"></span>Monthly invoices</button>
     <button class="navbtn signout" data-act="cloudSignOut" id="signOutBtn" hidden title="Sign out">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Sign out
     </button>
@@ -1372,7 +1372,7 @@
     var ungen = rows.filter(function(r){ return !r.invoice; }).length;
     var anyInv = rows.some(function(r){ return r.invoice; });
 
-    var head = '<div class="phead"><div><h1>Dashboard</h1>'
+    var head = '<div class="phead"><div><h1>Invoice dashboard</h1>'
       + '<p>Month-by-month view of what to raise, what’s out, and what’s in.</p></div></div>';
 
     var monthbar = '<div class="monthbar">'
