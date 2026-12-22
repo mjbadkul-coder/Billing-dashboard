@@ -201,6 +201,12 @@
   .pill.toraise{ background:var(--surface-2); color:var(--ink-faint); }
   .pill.overdue{ background:var(--s-overdue-bg); color:var(--s-overdue); }
 
+  .navbadge{ margin-left:auto; min-width:20px; padding:1px 6px; border-radius:999px; background:var(--brand-gold); color:#1a1c6e; font-size:11px; font-weight:700; text-align:center; }
+  .fu{ display:inline-flex; flex-direction:column; gap:3px; }
+  .fu b{ font-size:13px; }
+  .fu .fut{ font-size:12px; color:var(--ink-soft, inherit); }
+  .fu .rowbtns{ display:flex; flex-wrap:nowrap; gap:6px; margin-top:2px; }
+  .fugroup td{ background:var(--surface-2); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:8px 14px; }
   /* ---- Tasks ---- */
   .tasklist td{ vertical-align:top; }
   .tchk{ width:21px; height:21px; border-radius:6px; border:1.5px solid var(--line-strong); background:var(--surface);
@@ -465,7 +471,7 @@
       <span class="brandlogo" role="img" aria-label="APRA Consulting Group"></span>
       <small class="brandsub">Dubai CRM</small>
     </div>
-    <button class="navbtn" data-act="nav" data-view="prospects"><span class="dot"></span>Proposed clients</button>
+    <button class="navbtn" data-act="nav" data-view="prospects"><span class="dot"></span>Proposed clients<span class="navbadge" id="fuBadge" hidden></span></button>
     <button class="navbtn" data-act="nav" data-view="meetings"><span class="dot"></span>Meetings</button>
     <button class="navbtn" data-act="nav" data-view="proposals"><span class="dot"></span>Proposals</button>
     <button class="navbtn" data-act="nav" data-view="clients"><span class="dot"></span>Existing clients</button>
@@ -1361,6 +1367,7 @@
     updateSyncTag();
     syncFab();
     if(!state.ready){ return; }
+    updateFollowBadge();
     var v=state.view;
     var ae=document.activeElement, keepSearch = ae && ae.getAttribute && ae.getAttribute("data-search")===v ? [ae.selectionStart, ae.selectionEnd] : null;
     if(v==="dashboard") $app.innerHTML = viewDashboard();
@@ -1996,12 +2003,83 @@
 
   /* ---- Proposed clients ---- */
   var PROSPECT_ST={ open:"Open", converted:"Converted", lost:"Lost" };
+  /* Follow-ups: each open proposed client can carry one next follow-up (date, optional time, note).
+     Marking it done moves it into followHistory. */
+  function nowHM(){ var d=new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); }
+  function fmtTime(hm){ if(!hm) return ""; var a=hm.split(":").map(Number), h=a[0], ap=h>=12?"PM":"AM"; h=h%12||12; return h+":"+pad(a[1])+" "+ap; }
+  function hasFollow(p){ return (p.status||"open")==="open" && !!p.followDate; }
+  function followState(p){
+    if(!hasFollow(p)) return "";
+    var t=todayISO();
+    if(p.followDate<t) return "overdue";
+    if(p.followDate>t) return "upcoming";
+    return (p.followTime && p.followTime<nowHM()) ? "overdue" : "today";
+  }
+  function followKey(p){ return (p.followDate||"9999")+" "+(p.followTime||"99:99"); }
+  function followDueCount(){ return Object.keys(state.prospects).filter(function(k){ var s=followState(state.prospects[k]); return s==="today"||s==="overdue"; }).length; }
+  setInterval(function(){ try{ updateFollowBadge(); if(state.ready && state.view==="prospects" && /^fu/.test(state.prosFilter||"") && !document.querySelector(".modal, dialog[open]")) render(); }catch(e){} }, 60000);
+  function updateFollowBadge(){
+    var b=document.getElementById("fuBadge"); if(!b) return;
+    var n=followDueCount(); b.hidden=!n; b.textContent=n; b.title=n+" follow-up"+(n===1?"":"s")+" due today or overdue";
+  }
+  function followCell(p){
+    var st=p.status||"open";
+    if(!hasFollow(p)) return st==="open" ? '<button class="btn sm" data-act="setFollowUp" data-id="'+esc(p.id)+'">+ Follow-up</button>' : '<span class="muted">—</span>';
+    var fs=followState(p), lbl={overdue:"Overdue",today:"Today",upcoming:"Upcoming"}[fs], cls={overdue:"overdue",today:"raised",upcoming:"toraise"}[fs];
+    return '<div class="fu"><b>'+esc(fmtDate(p.followDate))+'</b>'
+      + '<span class="fut">'+(p.followTime?esc(fmtTime(p.followTime)):'Any time')+' · <span class="pill '+cls+'">'+lbl+'</span></span>'
+      + (p.followNote?'<span class="sub2">'+esc(p.followNote)+'</span>':'')
+      + '<span class="rowbtns" style="justify-content:flex-start"><button class="btn sm primary" data-act="followDone" data-id="'+esc(p.id)+'">Done</button>'
+      + '<button class="btn sm" data-act="setFollowUp" data-id="'+esc(p.id)+'">Change</button></span></div>';
+  }
+  function openFollowModal(id, title){
+    var p=state.prospects[id]; if(!p) return;
+    openModal({ title:(title||"Follow-up")+" — "+p.name,
+      body:'<div class="fgrid">'
+        + fld("followDate","Follow-up date", p.followDate||todayISO(), 'type="date" required')
+        + fld("followTime","Time", p.followTime||"", 'type="time"', "leave blank for any time")
+        + fldTa("followNote","What to follow up on", p.followNote||"")
+        + (p.followDate ? '<div class="fld full"><button type="button" class="btn sm danger" data-act="clearFollowUp" data-id="'+esc(id)+'">Remove this follow-up</button></div>' : '')
+        + '</div>',
+      onSave:function(form){
+        var fd=new FormData(form), d=fd.get("followDate");
+        if(!d){ toast("Pick a follow-up date"); return; }
+        var cur=state.prospects[id];
+        store.set("prospects", id, Object.assign({}, cur, { followDate:d, followTime:fd.get("followTime")||"", followNote:(fd.get("followNote")||"").trim(),
+          followSetBy:cloud.email||"", updatedAt:Date.now() }));
+        closeModal(); toast("Follow-up set for "+fmtDate(d)+(fd.get("followTime")?" at "+fmtTime(fd.get("followTime")):""));
+      } });
+  }
+  function viewFollowUps(all, head, F){
+    var t=todayISO(), list=all.filter(hasFollow).sort(function(a,b){ return followKey(a)<followKey(b)?-1:1; });
+    if(F==="futoday") list=list.filter(function(p){ return p.followDate<=t; });
+    var groups=[["overdue","Overdue"],["today","Today"],["upcoming","Upcoming"]], rows="";
+    groups.forEach(function(g){
+      var g2=list.filter(function(p){ return followState(p)===g[0]; });
+      if(!g2.length) return;
+      rows+='<tr class="fugroup"><td colspan="5">'+g[1]+' · '+g2.length+'</td></tr>';
+      rows+=g2.map(function(p){
+        return '<tr><td class="cli">'+esc(p.name)+(p.contact?'<div class="sub2">'+esc(p.contact)+'</div>':'')+'</td>'
+          + '<td>'+(p.phone?esc(p.phone):'<span class="muted">—</span>')+(p.email?'<div class="sub2">'+esc(p.email)+'</div>':'')+'</td>'
+          + '<td><b>'+esc(fmtDate(p.followDate))+'</b><div class="sub2">'+(p.followTime?esc(fmtTime(p.followTime)):'Any time')+'</div></td>'
+          + '<td>'+(p.followNote?esc(p.followNote):'<span class="muted">—</span>')+'</td>'
+          + '<td class="num"><div class="rowbtns"><button class="btn sm primary" data-act="followDone" data-id="'+esc(p.id)+'">Done</button>'
+          + '<button class="btn sm" data-act="setFollowUp" data-id="'+esc(p.id)+'">Change</button>'
+          + '<button class="btn sm" data-act="addMeetingFor" data-ref="p:'+esc(p.id)+'">+ Meeting</button></div></td></tr>';
+      }).join("");
+    });
+    if(!rows) rows='<tr><td colspan="5"><div class="empty" style="padding:30px"><p>'+(F==="futoday"?"Nothing to follow up today.":"No follow-ups scheduled.")+'</p></div></td></tr>';
+    return '<div class="card"><div class="scroll"><table><thead><tr><th>Proposed client</th><th>Phone / email</th><th>When</th><th>Follow up on</th><th class="num"></th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+  }
   function viewProspects(){
     var F=state.prosFilter, all=Object.keys(state.prospects).map(function(k){ return state.prospects[k]; });
     var head='<div class="phead"><div><h1>Proposed clients</h1><p>Prospects you’re talking to. Convert one into a client when they come on board.</p></div>'
       + '<button class="btn primary" data-act="addProspect">Add proposed client</button></div>';
     if(!all.length) return head+'<div class="card"><div class="empty"><h2>No proposed clients yet</h2><p>Add a firm you’re pitching to — then send them a proposal, log meetings, and convert them to a client when they sign.</p>'
       + '<button class="btn primary" data-act="addProspect">Add proposed client</button></div></div>';
+    var due=followDueCount(), nfu=all.filter(hasFollow).length;
+    var chips='<div class="filters">'+chipBar("prosFilter",F,[["futoday","Today’s follow-ups"+(due?" ("+due+")":"")],["fuall","All follow-ups"+(nfu?" ("+nfu+")":"")],["open","Open"],["converted","Converted"],["lost","Lost"],["all","All"]])+'</div>';
+    if(F==="futoday"||F==="fuall") return head+chips+viewFollowUps(all, head, F);
     var list=all.filter(function(p){ return F==="all" || (p.status||"open")===F; })
       .sort(function(a,b){ var da=recDate(a), db=recDate(b); return da!==db ? (da<db?1:-1) : (b.createdAt||0)-(a.createdAt||0); });
     var rows=list.length ? list.map(function(p){
@@ -2019,6 +2097,7 @@
             return '<div class="sub2">Latest proposal: <span class="pill '+({sent:"raised",accepted:"received",rejected:"overdue"}[stl])+'">'+esc(stl)+'</span></div>'
               + (stl==="rejected" && st==="open" ? '<div class="sub2"><a href="#" data-act="prospectLost" data-id="'+esc(p.id)+'">Mark as lost?</a></div>' : '');
           })()+'</td>'
+        + '<td>'+followCell(p)+'</td>'
         + '<td><span class="pill '+({open:"raised",converted:"received",lost:"toraise"}[st])+'">'+esc(PROSPECT_ST[st])+'</span></td>'
         + '<td class="num"><div class="rowbtns">'
         + (st==="open"?'<button class="btn sm" data-act="addMeetingFor" data-ref="p:'+esc(p.id)+'">+ Meeting</button>'
@@ -2028,9 +2107,9 @@
         + '<button class="btn sm" data-act="editProspect" data-id="'+esc(p.id)+'">Edit</button>'
         + '<button class="btn sm danger" data-act="delProspect" data-id="'+esc(p.id)+'">Delete</button>'
         + '</div></td></tr>';
-    }).join("") : '<tr><td colspan="6"><div class="empty" style="padding:30px"><p>None here.</p></div></td></tr>';
-    return head + '<div class="filters">'+chipBar("prosFilter",F,[["open","Open"],["converted","Converted"],["lost","Lost"],["all","All"]])+'</div>'
-      + '<div class="card"><div class="scroll"><table><thead><tr><th>Proposed client</th><th>Contact</th><th>Source / notes</th><th>History</th><th>Status</th><th class="num"></th></tr></thead><tbody>'
+    }).join("") : '<tr><td colspan="7"><div class="empty" style="padding:30px"><p>None here.</p></div></td></tr>';
+    return head + chips
+      + '<div class="card"><div class="scroll"><table><thead><tr><th>Proposed client</th><th>Contact</th><th>Source / notes</th><th>History</th><th>Next follow-up</th><th>Status</th><th class="num"></th></tr></thead><tbody>'
       + rows+'</tbody></table></div></div>';
   }
   function openProspectModal(id){
@@ -2041,6 +2120,8 @@
         + fld("date","Date", recDate(p), 'type="date" required', "first contact")
         + fld("contact","Contact person", p.contact) + fld("phone","Phone", p.phone)
         + fld("email","Email", p.email, 'type="email"') + fld("source","Source / referred by", p.source, 'placeholder="e.g. Denzel, website, ANCFZ"')
+        + fld("followDate","Next follow-up date", p.followDate||"", 'type="date"', "optional")
+        + fld("followTime","Follow-up time", p.followTime||"", 'type="time"', "optional")
         + (id ? fldSel("status","Status", p.status||"open", [["open","Open"],["lost","Lost"]].concat(p.status==="converted"?[["converted","Converted"]]:[])) : '')
         + fldTa("notes","Notes", p.notes)
         + '</div>',
@@ -2051,6 +2132,7 @@
         store.set("prospects", nid, Object.assign({}, p, { id:nid, name:name, date:fd.get("date")||todayISO(), contact:(fd.get("contact")||"").trim(), phone:(fd.get("phone")||"").trim(),
           email:(fd.get("email")||"").trim(), source:(fd.get("source")||"").trim(), notes:(fd.get("notes")||"").trim(),
           status: id ? (fd.get("status")||p.status||"open") : "open",
+          followDate:fd.get("followDate")||"", followTime:fd.get("followDate") ? (fd.get("followTime")||"") : "",
           createdAt:p.createdAt||Date.now(), createdBy:p.createdBy||cloud.email||"", updatedAt:Date.now() }));
         closeModal(); toast(id?"Proposed client updated":"Proposed client added");
       } });
@@ -2615,6 +2697,22 @@
     setFilter:function(el){ state[el.dataset.k]=el.dataset.v; render(); },
     addProspect:function(){ openProspectModal(null); },
     editProspect:function(el){ openProspectModal(el.dataset.id); },
+    setFollowUp:function(el){ openFollowModal(el.dataset.id); },
+    clearFollowUp:function(el){
+      var p=state.prospects[el.dataset.id]; if(!p) return;
+      store.set("prospects", p.id, Object.assign({}, p, { followDate:"", followTime:"", followNote:"", updatedAt:Date.now() }));
+      closeModal(); toast("Follow-up removed");
+    },
+    followDone:function(el){
+      var p=state.prospects[el.dataset.id]; if(!p||!p.followDate) return;
+      var hist=(p.followHistory||[]).concat([{ date:p.followDate, time:p.followTime||"", note:p.followNote||"", doneAt:Date.now(), doneBy:cloud.email||"" }]);
+      store.set("prospects", p.id, Object.assign({}, p, { followHistory:hist, followDate:"", followTime:"", followNote:"", updatedAt:Date.now() }));
+      toast("Follow-up marked done");
+      setTimeout(function(){
+        confirmDialog({ title:"Set the next follow-up?", body:"Schedule the next follow-up with <b>"+esc(p.name)+"</b>?", okLabel:"Set next follow-up",
+          onOk:function(){ setTimeout(function(){ openFollowModal(p.id, "Next follow-up"); }, 60); } });
+      }, 60);
+    },
     convertProspect:function(el){
       var p=state.prospects[el.dataset.id]; if(!p) return;
       confirmDialog({ title:"Make existing client?", body:"Move <b>"+esc(p.name)+"</b> to Existing clients? Their meetings and proposals stay linked.", okLabel:"Make existing client",
